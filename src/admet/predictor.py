@@ -152,10 +152,14 @@ def predict_herg_rule(props: dict[str, float]) -> float:
 
 
 class _EndpointModel:
-    """Lightweight RF endpoint with lazy fitting on synthetic prior data.
+    """RF endpoint that MUST be fit on real data via fit(X, y) to mean anything.
 
-    In production: call fit(X, y) with real training data.
-    The synthetic prior matches published baselines (crude but non-zero).
+    ⚠️ Until fit() is called with real labelled data, predict() falls back to
+    a "prior" fit on random features and random labels (see _lazy_prior). That
+    prior carries no chemical information whatsoever — it is not a crude or
+    weak baseline, it is noise, and its output should not be trusted or
+    reported as a real ADMET prediction. It exists only so predict() always
+    returns a float instead of raising, e.g. during pipeline smoke-tests.
     """
 
     def __init__(self, name: str, task: str = "classification", n_bits: int = 1024) -> None:
@@ -164,9 +168,15 @@ class _EndpointModel:
         self.n_bits = n_bits
         self._model: Any | None = None
         self._is_fitted = False
+        self.is_real: bool = False  # True only after fit() with real data
 
     def _lazy_prior(self) -> None:
-        """Fit a micro prior model so prediction is never undefined."""
+        """Fit a model on random noise so prediction is never undefined.
+
+        This is NOT a baseline model — the labels are random. Any value
+        produced through this path is meaningless and must be flagged to
+        callers (see ADMETResult.unfitted_endpoints).
+        """
         from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 
         rng = np.random.default_rng(42)
@@ -180,7 +190,14 @@ class _EndpointModel:
             self._model = RandomForestRegressor(n_estimators=10, random_state=42)
         self._model.fit(X, y)
         self._is_fitted = True
-        logger.debug("Endpoint '%s' using synthetic prior — fit on real data for accuracy", self.name)
+        logger.warning(
+            "ADMET endpoint '%s' has never been fit on real data — predict() "
+            "is returning noise from a model trained on random labels. Call "
+            "ADMETPredictor.fit_endpoint('%s', smiles, y) with real assay data "
+            "before trusting this endpoint.",
+            self.name,
+            self.name,
+        )
 
     def fit(self, X: NDArray, y: NDArray) -> None:
         from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
@@ -195,6 +212,7 @@ class _EndpointModel:
             )
         self._model.fit(X, y)
         self._is_fitted = True
+        self.is_real = True
 
     def predict(self, fp: NDArray) -> float:
         if not self._is_fitted:
@@ -247,6 +265,11 @@ class ADMETResult:
 
     # Overall
     admet_score: float = 0.5  # composite (higher = better)
+
+    # Which ML endpoints above are noise (never fit on real data) — see
+    # ADMETPredictor.fit_endpoint(). Any endpoint listed here should not be
+    # trusted; admet_score is also unreliable if this list is non-empty.
+    unfitted_endpoints: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         import dataclasses
@@ -310,11 +333,20 @@ class ADMETPredictor:
     All ML endpoints use Morgan fingerprints (2048 bits).
     Rule-based endpoints use RDKit physicochemical descriptors.
 
+    ⚠️ Every ML endpoint (hERG*, Ames, hepatotoxicity, Caco2, oral
+    bioavailability, all 5 CYP isoforms) returns noise from a model fit on
+    random labels until you call ``fit_endpoint(name, smiles, y)`` with real
+    assay data — see ``_EndpointModel``. Check ``result.unfitted_endpoints``
+    before trusting any of those values or feeding them into ADMETFilter.
+    (*hERG is blended 50/50 with a real rule-based estimate, so it is only
+    half-noise by default.) Only the rule-based endpoints (Lipinski/Veber,
+    ESOL solubility, BBB rule) are real out of the box.
+
     Usage
     -----
     predictor = ADMETPredictor()
     result = predictor.predict("CC(=O)Oc1ccccc1C(=O)O")
-    print(result.herg_inhibition, result.admet_score)
+    print(result.herg_inhibition, result.admet_score, result.unfitted_endpoints)
     """
 
     FP_BITS = 2048
@@ -374,6 +406,18 @@ class ADMETPredictor:
             lipinski_pass=rules["ro5_pass"],
             veber_pass=rules["veber_pass"],
         )
+        result.unfitted_endpoints = [
+            name
+            for name, model in {
+                "ames": self._ames_model,
+                "hepatotox": self._hepatotox_model,
+                "caco2": self._caco2_model,
+                "bioavail": self._bioavail_model,
+                **self._cyp_models,
+                **({"herg": self._herg_model} if not self._herg_model.is_real else {}),
+            }.items()
+            if not model.is_real
+        ]
         result.admet_score = admet_score(result)
         return result
 

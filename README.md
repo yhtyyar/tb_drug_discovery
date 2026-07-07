@@ -7,9 +7,12 @@
 [![Tests](https://github.com/yhtyyar/tb_drug_discovery/actions/workflows/pytest.yml/badge.svg)](https://github.com/yhtyyar/tb_drug_discovery/actions)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
-**Machine Learning Pipeline for Tuberculosis Drug Discovery**
-
-An integrated ML pipeline for predicting activity and de novo design of Mycobacterium tuberculosis enzyme inhibitors (InhA, rpoB).
+**Personal ML portfolio project** — an integrated pipeline exploring activity
+prediction and de novo design for Mycobacterium tuberculosis enzyme
+inhibitors (InhA, rpoB). Built solo, with heavy AI-assisted (Claude)
+code generation across most modules — see [Status & Known
+Limitations](#-status--known-limitations) below for what's real vs.
+prototype before relying on any number this repo produces.
 
 ## 🎯 Project Overview
 
@@ -17,8 +20,11 @@ This project implements:
 - **QSAR Modeling**: Random Forest baseline for activity prediction
 - **Graph Neural Networks**: GCN/MPNN for molecular property prediction
 - **Molecular Docking**: AutoDock Vina integration for binding analysis
-- **Generative Models**: VAE and Diffusion models for molecular design
-- **Structure Prediction**: AlphaFold 3 integration for complex prediction
+- **Generative Models**: VAE, Conditional VAE and Diffusion models for molecular design
+- **Structure Prediction**: AlphaFold/ColabFold client (see limitations — the
+  remote AlphaFold Server path does not work)
+- **Active Learning, Multi-task QSAR, ADMET, Knowledge Graph**: exploratory
+  modules, see limitations
 
 ## 📊 Target Metrics
 
@@ -35,7 +41,7 @@ This project implements:
 
 ```bash
 # Clone repository
-git clone https://github.com/YOUR_USERNAME/tb_drug_discovery.git
+git clone https://github.com/yhtyyar/tb_drug_discovery.git
 cd tb_drug_discovery
 
 # Create conda environment
@@ -80,14 +86,33 @@ tb_drug_discovery/
 └── config/                # Configuration files
 ```
 
-## 📈 Results
+## 📈 Status & Known Limitations
 
-| Phase | Status | Key Features |
-|-------|--------|--------------|
-| QSAR Baseline | ✅ Complete | Random Forest, ROC-AUC > 0.75 |
-| Molecular Docking | ✅ Complete | AutoDock Vina, TB targets (InhA, KatG, DprE1, MmpL3) |
-| GNN Training | ✅ Complete | GCN, GAT, MPNN, AttentiveFP, Ensemble |
-| Molecular Generation | ✅ Complete | SMILES VAE, Latent optimization |
+Honest status per module — checked by running the code, not by reading its
+docstrings. "Verified" means tests pass and the logic was manually traced;
+it does not mean the model has been validated on a real, published dataset
+end-to-end (see the data note below).
+
+| Module | Status | Notes |
+|---|---|---|
+| QSAR (RandomForest) | ✅ Working | Scaffold-split, calibration, applicability domain, SHAP — all real |
+| Scaffold split, cross-validation, conformal prediction | ✅ Working | Verified against literature formulas (OECD Williams plot, split conformal quantile) |
+| Active learning (uncertainty/QBC/diversity sampling) | ✅ Working | |
+| Molecular docking (AutoDock Vina) | ⚠️ Real code, external deps required | Genuinely shells out to `vina`/`obabel`, but neither binary is installed by `requirements.txt` or the Dockerfiles — install them manually first |
+| GNN (GCN/GAT/MPNN/AttentiveFP), Diffusion (DDPM/DDIM) | ⚠️ Real architecture, untrained | Correct PyTorch implementations, but no trained checkpoint ships with this repo |
+| Bayesian optimization | ✅ Working | From-scratch GP + UCB/EI/PI, verified |
+| Multi-task QSAR (shared MLP encoder) | ✅ Working | Fixed 2026-07: encoder backprop previously only updated single-layer configs |
+| Conditional VAE / REINVENT-style fine-tuning | ⚠️ Prototype | Latent-space policy-gradient fine-tuning is a simplified NES-style approximation, not full sequence-level RL through the decoder |
+| ADMET predictor | ❌ Mostly noise by default | Only Lipinski/Veber/solubility/BBB rules are real out of the box. hERG/Ames/hepatotoxicity/Caco2/bioavailability/CYP predictions are RandomForests fit on random labels until you call `fit_endpoint()` with real assay data — check `result.unfitted_endpoints` |
+| AlphaFold client (remote) | ❌ Non-functional | Targets a Google AlphaFold Server API that doesn't exist publicly; will raise after retries by design |
+| AlphaFold client (local/ColabFold) | ⚠️ Real code, external deps required | Needs a manual ColabFold + model-weights install, not bundled |
+| Knowledge graph (TransE/RotatE) | ⚠️ Real algorithm, toy data | Correct embedding training, but only ~12 hand-typed entities — not backed by ChEMBL/DrugBank ingestion |
+| RL fine-tuner (`REINFORCEFinetuner`) | ❌ Non-functional | Samples and scores molecules but never calls `.backward()`/an optimizer — logs statistics only, does not update the generator |
+
+**No dataset is committed to this repo** (`data/raw/`, `data/processed/` are
+empty). Any headline metric you see referenced in old commit messages was
+produced by a local run against data that was never checked in and cannot
+currently be reproduced from this repo alone.
 
 ## 🔧 Available Commands
 
@@ -138,15 +163,18 @@ If you use this code in your research, please cite:
 ```bibtex
 @software{tb_drug_discovery,
   title = {TB Drug Discovery ML Pipeline},
+  author = {Kadyrov, Yhtyyar},
   year = {2025},
-  url = {https://github.com/YOUR_USERNAME/tb_drug_discovery}
+  url = {https://github.com/yhtyyar/tb_drug_discovery}
 }
 ```
 
 ## 👤 Author
 
-PhD Candidate - Machine Learning for Drug Discovery
+Yhtyyar Kadyrov — personal ML portfolio project, developed alongside an
+unrelated organic chemistry PhD (benzisothiazole-2,2-dioxide synthesis).
+Not part of that dissertation's formal body of work.
 
 ---
 
-**Version:** 0.4.0 (Phases 1-4 Complete)
+**Version:** 0.5.0 — see [Status & Known Limitations](#-status--known-limitations) for what's actually working.

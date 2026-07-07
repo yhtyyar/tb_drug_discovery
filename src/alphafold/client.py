@@ -1,11 +1,23 @@
 """AlphaFold Server API client.
 
-This module provides a client for interacting with AlphaFold Server
-for structure prediction of proteins and protein-ligand complexes.
+⚠️ NOT FUNCTIONAL as a remote client: Google's AlphaFold Server
+(alphafoldserver.com) is a web-only UI with no public job-submission API,
+and its ToS forbids automated/commercial use. ``AlphaFoldClient`` (the
+default) will raise ``RuntimeError`` after exhausting retries against
+``AlphaFoldConfig.server_url`` — this is intentional, honest failure
+rather than a mock.
+
+``LocalAlphaFoldClient`` is a real alternative but requires a separate,
+manual install of ColabFold (``pip install colabfold`` + model weights +
+GPU) that this repo does not bundle or list in requirements.txt.
+
+The structural-analysis code downstream of a PDB string (complex_prediction.py,
+structure_analysis.py) is genuine and tested — it simply has no working
+upstream source of real structures in this repo today.
 
 Supports:
-- AlphaFold Server (web API)
-- Local ColabFold installation
+- AlphaFold Server (web API) — currently broken, see above
+- Local ColabFold installation — real, but requires manual setup
 - Structure caching
 
 Example:
@@ -127,16 +139,23 @@ class AlphaFoldClient:
     
     def __init__(self, config: Optional[AlphaFoldConfig] = None):
         self.config = config or AlphaFoldConfig()
-        
+
         # Setup cache directory
         self.cache_dir = Path(self.config.cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
-        
+
         # Session for HTTP requests
         self.session = requests.Session()
         if self.config.api_key:
             self.session.headers["Authorization"] = f"Bearer {self.config.api_key}"
-        
+
+        logger.warning(
+            "AlphaFoldClient targets '{}' — Google's AlphaFold Server has no "
+            "public job-submission API, so predict_structure()/predict_complex() "
+            "will fail after retries. Use LocalAlphaFoldClient with a manually "
+            "installed ColabFold for real predictions.",
+            self.config.server_url,
+        )
         logger.info(f"AlphaFoldClient initialized. Cache: {self.cache_dir}")
     
     def predict_structure(
@@ -498,7 +517,11 @@ class LocalAlphaFoldClient(AlphaFoldClient):
     ) -> PredictionResult:
         """Predict structure using local ColabFold."""
         if not self.colabfold_available:
-            logger.warning("ColabFold not available, falling back to server")
+            logger.warning(
+                "ColabFold binary not found (install with `pip install colabfold` "
+                "+ model weights). Falling back to AlphaFoldClient's server API, "
+                "which will also fail — see module docstring."
+            )
             return super().predict_structure(sequence, name, use_templates)
         
         # Check cache

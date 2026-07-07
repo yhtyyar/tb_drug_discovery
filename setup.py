@@ -14,12 +14,12 @@ with open("requirements.txt", "r", encoding="utf-8") as fh:
 setup(
     name="tb_drug_discovery",
     version="0.1.0",
-    author="PhD Candidate",
-    author_email="your.email@university.edu",
+    author="Yhtyyar Kadyrov",
+    author_email="yhtiyar2017@yandex.ru",
     description="ML Pipeline for Tuberculosis Drug Discovery",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/YOUR_USERNAME/tb_drug_discovery",
+    url="https://github.com/yhtyyar/tb_drug_discovery",
     packages=find_packages(where="src"),
     package_dir={"": "src"},
     classifiers=[

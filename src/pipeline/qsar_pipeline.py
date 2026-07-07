@@ -44,11 +44,9 @@ class DescriptorTransformer(BaseEstimator, TransformerMixin):
 
     Parameters
     ----------
-    descriptor_types : list of str, optional
-        Which descriptor families to compute.  Defaults to all available
-        families in DescriptorCalculator.
-    n_jobs : int
-        Passed to DescriptorCalculator for parallel RDKit computation.
+    lipinski, topological, extended : bool
+        Which descriptor families to compute — forwarded directly to
+        ``src.data.descriptor_calculator.DescriptorCalculator``.
     invalid_fill : float
         Value used to replace NaN/Inf entries that arise from invalid SMILES
         or descriptor failures.  Default 0.0.
@@ -63,12 +61,14 @@ class DescriptorTransformer(BaseEstimator, TransformerMixin):
 
     def __init__(
         self,
-        descriptor_types: Optional[List[str]] = None,
-        n_jobs: int = 1,
+        lipinski: bool = True,
+        topological: bool = True,
+        extended: bool = True,
         invalid_fill: float = 0.0,
     ) -> None:
-        self.descriptor_types = descriptor_types
-        self.n_jobs = n_jobs
+        self.lipinski = lipinski
+        self.topological = topological
+        self.extended = extended
         self.invalid_fill = invalid_fill
 
     # ------------------------------------------------------------------
@@ -77,29 +77,21 @@ class DescriptorTransformer(BaseEstimator, TransformerMixin):
 
     def _get_calculator(self):
         """Lazily import DescriptorCalculator to avoid hard dep at module level."""
-        try:
-            from src.features.descriptors import DescriptorCalculator
-        except ImportError:
-            # Fallback: use RDKit directly for basic Morgan fingerprints
-            from src.features.descriptors import DescriptorCalculator  # type: ignore
-        kwargs: Dict[str, Any] = {"n_jobs": self.n_jobs}
-        if self.descriptor_types is not None:
-            kwargs["descriptor_types"] = self.descriptor_types
-        return DescriptorCalculator(**kwargs)
+        from src.data.descriptor_calculator import DescriptorCalculator
+
+        return DescriptorCalculator(
+            lipinski=self.lipinski,
+            topological=self.topological,
+            extended=self.extended,
+        )
 
     def _compute(self, smiles_list: Sequence[str]) -> np.ndarray:
         """Compute descriptors, replacing invalid entries with invalid_fill."""
         calculator = self._get_calculator()
-        try:
-            matrix = calculator.calculate(list(smiles_list))
-        except AttributeError:
-            # Some implementations expose compute() instead of calculate()
-            matrix = calculator.compute(list(smiles_list))
+        desc_df = calculator.calculate_batch(list(smiles_list), show_progress=False)
+        matrix = desc_df[calculator.descriptor_names].to_numpy(dtype=float)
 
-        if not isinstance(matrix, np.ndarray):
-            matrix = np.array(matrix, dtype=float)
-
-        # Replace NaN / Inf
+        # Replace NaN / Inf (calculate_batch fills failed molecules with NaN)
         if not np.isfinite(matrix).all():
             logger.warning(
                 "Descriptor matrix contains %d non-finite values; replacing with %.1f",
@@ -129,12 +121,7 @@ class DescriptorTransformer(BaseEstimator, TransformerMixin):
         """
         matrix = self._compute(X)
         self.n_features_out_: int = matrix.shape[1]
-
-        calculator = self._get_calculator()
-        try:
-            self.feature_names_: List[str] = list(calculator.get_feature_names())
-        except AttributeError:
-            self.feature_names_ = [f"desc_{i}" for i in range(self.n_features_out_)]
+        self.feature_names_: List[str] = list(self._get_calculator().descriptor_names)
 
         self._is_fitted = True
         return self
@@ -158,8 +145,8 @@ class DescriptorTransformer(BaseEstimator, TransformerMixin):
         if matrix.shape[1] != self.n_features_out_:
             raise ValueError(
                 f"Expected {self.n_features_out_} descriptors but got "
-                f"{matrix.shape[1]}.  Ensure the same descriptor_types are used "
-                "for training and inference."
+                f"{matrix.shape[1]}.  Ensure the same lipinski/topological/extended "
+                "flags are used for training and inference."
             )
         return matrix
 
@@ -167,12 +154,7 @@ class DescriptorTransformer(BaseEstimator, TransformerMixin):
         """Fit and transform in one pass (more efficient than fit then transform)."""
         matrix = self._compute(X)
         self.n_features_out_ = matrix.shape[1]
-
-        calculator = self._get_calculator()
-        try:
-            self.feature_names_ = list(calculator.get_feature_names())
-        except AttributeError:
-            self.feature_names_ = [f"desc_{i}" for i in range(self.n_features_out_)]
+        self.feature_names_ = list(self._get_calculator().descriptor_names)
 
         self._is_fitted = True
         return matrix

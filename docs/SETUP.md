@@ -12,7 +12,7 @@
 
 ```bash
 # Clone the repository
-git clone https://github.com/YOUR_USERNAME/tb_drug_discovery.git
+git clone https://github.com/yhtyyar/tb_drug_discovery.git
 cd tb_drug_discovery
 
 # Create conda environment
@@ -33,7 +33,7 @@ pip install -e .
 
 ```bash
 # Clone the repository
-git clone https://github.com/YOUR_USERNAME/tb_drug_discovery.git
+git clone https://github.com/yhtyyar/tb_drug_discovery.git
 cd tb_drug_discovery
 
 # Create virtual environment

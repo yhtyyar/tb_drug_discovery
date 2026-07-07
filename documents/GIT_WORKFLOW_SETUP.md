@@ -27,14 +27,14 @@
 
 ```bash
 # Клонировать репозиторий
-git clone https://github.com/YOUR_USERNAME/tb_drug_discovery.git
+git clone https://github.com/yhtyyar/tb_drug_discovery.git
 cd tb_drug_discovery
 
 # Проверить remote
 git remote -v
 # Должно быть:
-# origin  https://github.com/YOUR_USERNAME/tb_drug_discovery.git (fetch)
-# origin  https://github.com/YOUR_USERNAME/tb_drug_discovery.git (push)
+# origin  https://github.com/yhtyyar/tb_drug_discovery.git (fetch)
+# origin  https://github.com/yhtyyar/tb_drug_discovery.git (push)
 
 # Создать основные ветки
 git checkout -b dev  # development branch
@@ -686,7 +686,7 @@ git push origin main v0.3.0
 
 ```bash
 # День 1: Setup
-git clone https://github.com/YOUR_USERNAME/tb_drug_discovery.git
+git clone https://github.com/yhtyyar/tb_drug_discovery.git
 cd tb_drug_discovery
 git checkout -b feature/1_qsar_baseline
 

@@ -425,7 +425,13 @@ class ConditionalVAE:
             with torch.no_grad():
                 mu, _ = self._torch_model.encode(tokens, c)
             return mu.squeeze(0).numpy()
-        except Exception:
+        except Exception as exc:
+            logger.error(
+                "Torch CVAE encode failed (%s) — returning character-frequency "
+                "stub encoding instead of a real latent vector. This is a bug, "
+                "not expected behavior for a fitted torch model.",
+                exc,
+            )
             return self._stub_encode(smiles)
 
     def _torch_decode(self, z: NDArray, condition: NDArray | None) -> str:
@@ -442,7 +448,13 @@ class ConditionalVAE:
             with torch.no_grad():
                 tokens = self._torch_model.decode_greedy(z_t, c, cfg.max_len)
             return tokens_to_smiles(tokens[0].tolist())
-        except Exception:
+        except Exception as exc:
+            logger.error(
+                "Torch CVAE decode failed (%s) — returning the fixed stub "
+                "molecule 'CC(=O)O' instead of a real decoded structure. "
+                "This is a bug, not expected behavior for a fitted torch model.",
+                exc,
+            )
             return self._stub_decode(z)
 
 
@@ -535,6 +547,7 @@ class REINVENTFinetuner:
         n_steps: int = 100,
         batch_size: int = 64,
         noise_std: float = 0.1,
+        learning_rate: float = 1e-2,
         random_seed: int = 42,
     ) -> None:
         self.model = model
@@ -543,38 +556,57 @@ class REINVENTFinetuner:
         self.n_steps = n_steps
         self.batch_size = batch_size
         self.noise_std = noise_std
+        self.learning_rate = learning_rate
         self._rng = np.random.default_rng(random_seed)
+        # Persistent policy: latent codes are sampled as mu + N(0, noise_std).
+        # `mu` is what actually gets optimised across step() calls — this is
+        # the natural-evolution-strategies / REINFORCE gradient estimator for
+        # a Gaussian policy mean, used here instead of full sequence-level
+        # backprop through the decoder.
+        self._mu: NDArray | None = None
 
     def step(self, condition: NDArray | None = None) -> dict[str, float]:
         """Run one REINFORCE update step.
 
-        Generates a batch of molecules, computes rewards, updates the
-        latent prior direction via gradient estimate.
+        Generates a batch of molecules by perturbing the current policy
+        mean `self._mu`, computes rewards, and moves `self._mu` toward
+        higher-reward latent directions (with KL shrinkage toward the
+        N(0, 1) prior). Unlike a one-shot perturbation, `self._mu` persists
+        across calls, so repeated `step()`/`run()` calls actually optimise
+        the sampling distribution rather than resetting every time.
         """
         cfg = self.model.config
-        # Sample prior latent vectors
-        z_prior = self._rng.normal(0, 1, (self.batch_size, cfg.latent_dim)).astype(np.float32)
+        if self._mu is None:
+            self._mu = np.zeros(cfg.latent_dim, dtype=np.float32)
+
+        # Sample latent vectors around the current policy mean
+        noise = self._rng.normal(0, self.noise_std, (self.batch_size, cfg.latent_dim)).astype(np.float32)
+        z_batch = self._mu + noise
 
         # Decode to SMILES
         smiles_batch = [
-            self.model.decode(z, condition) for z in z_prior
+            self.model.decode(z, condition) for z in z_batch
         ]
 
         # Compute rewards
-        rewards = self.reward_fn(smiles_batch)
+        rewards = np.asarray(self.reward_fn(smiles_batch), dtype=np.float32)
         mean_reward = float(rewards.mean())
-        baseline = float(rewards.mean())
+        baseline = mean_reward
 
-        # REINFORCE gradient estimate in latent space
+        # NES/REINFORCE gradient estimate w.r.t. the policy mean:
+        # E[advantage * noise] / noise_std^2 points toward higher reward.
         advantages = (rewards - baseline).reshape(-1, 1)
-        noise = self._rng.normal(0, self.noise_std, z_prior.shape).astype(np.float32)
-        # Perturb latent vectors in reward-gradient direction
-        # z_new ← z_prior + lr * advantages * noise (simplified policy gradient)
-        lr = 1e-3
-        z_update = z_prior + lr * advantages * noise
+        grad_estimate = (advantages * noise).mean(axis=0) / (self.noise_std ** 2)
 
-        # KL penalty: keep z close to standard normal
-        kl_penalty = float((z_update ** 2).mean()) / self.sigma
+        # Update mu: ascend the reward gradient, shrink toward the N(0,1)
+        # prior by `1/sigma` (the KL(pi_theta || pi_0) penalty).
+        self._mu = (
+            self._mu
+            + self.learning_rate * grad_estimate
+            - (self.learning_rate / self.sigma) * self._mu
+        )
+
+        kl_penalty = float((self._mu ** 2).mean()) / self.sigma
 
         logger.debug(
             "REINVENT step: mean_reward=%.4f kl_penalty=%.4f", mean_reward, kl_penalty

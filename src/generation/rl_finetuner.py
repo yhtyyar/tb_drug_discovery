@@ -1,10 +1,21 @@
 """REINFORCE-based RL fine-tuning for molecular generation.
 
-Fine-tunes pre-trained generative models (VAE, Diffusion) to
-optimize a composite reward function including activity, QED,
-synthetic accessibility, and novelty.
+⚠️ NOT FUNCTIONAL: ``REINFORCEFinetuner.step()`` samples molecules, scores
+them with the reward function, and logs descriptive statistics (mean/max/min
+reward, a moving-average baseline) — but it never calls ``.backward()`` or
+an optimizer step, so ``self.generator``'s weights are never updated. Calling
+``step()`` in a loop generates i.i.d. samples from the same untrained/frozen
+model forever; it does not fine-tune anything, despite the class name and
+API suggesting otherwise. A real REINFORCE fine-tuner needs the model to
+expose per-token log-probabilities for its own sampled sequences (teacher-
+forcing) so ``loss = -(log_prob * advantage).mean()`` has a gradient to
+propagate — that hook does not exist yet in the generator classes in this
+repo.
 
-Based on REINVENT-style reinforcement learning for de novo design.
+Intended to fine-tune pre-trained generative models (VAE, Diffusion) to
+optimize a composite reward function including activity, QED, synthetic
+accessibility, and novelty, following REINVENT-style RL for de novo design —
+this is the target design, not the current behavior.
 """
 
 import torch
@@ -51,6 +62,12 @@ class REINFORCEFinetuner:
 
         # Ensure generator is in training mode
         self.generator.train()
+
+        logger.warning(
+            "REINFORCEFinetuner.step() does not call .backward() or an "
+            "optimizer — it scores samples and logs statistics but never "
+            "updates generator weights. See module docstring."
+        )
 
     def step(
         self,
@@ -103,8 +120,10 @@ class REINFORCEFinetuner:
         # Here we use a simplified version based on the advantages
         loss = -advantages.mean()
 
-        # Backpropagation (simplified - assumes generator has parameters)
-        # In practice, you'd compute log p(sequence) and use REINFORCE: -log_p * advantage
+        # NOTE: no .backward() / optimizer.step() here — generator weights
+        # are never updated. `loss` below is descriptive only (see module
+        # docstring). A real REINFORCE step needs log p(sequence) from the
+        # generator for its own samples: loss = -(log_p * advantages).mean().
 
         # Statistics
         stats = {
@@ -116,6 +135,7 @@ class REINFORCEFinetuner:
             "std_reward": rewards_tensor.std().item(),
             "baseline": self.baseline,
             "n_samples": n_samples,
+            "weights_updated": False,
         }
 
         if self.step_count % 100 == 0:

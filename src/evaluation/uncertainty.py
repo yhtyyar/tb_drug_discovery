@@ -15,6 +15,8 @@ Example:
     >>> mean, std = mc.predict_with_uncertainty(X)
 """
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional, Tuple, Union
 

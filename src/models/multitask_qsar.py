@@ -52,7 +52,9 @@ def _sigmoid(x: NDArray) -> NDArray:
 
 
 class _LinearLayer:
-    """Single affine layer with optional batch-norm and dropout."""
+    """Single affine layer with batch-norm, ReLU and dropout, plus a
+    from-scratch backward pass so ``fit()`` can actually train every
+    encoder layer (not just log-and-discard gradients)."""
 
     def __init__(self, in_dim: int, out_dim: int, seed: int = 0) -> None:
         rng = np.random.default_rng(seed)
@@ -64,24 +66,92 @@ class _LinearLayer:
         self.beta: NDArray = np.zeros(out_dim, dtype=np.float32)
         self.running_mean: NDArray = np.zeros(out_dim, dtype=np.float32)
         self.running_var: NDArray = np.ones(out_dim, dtype=np.float32)
+        self._cache: dict[str, Any] | None = None
 
     def forward(self, x: NDArray, training: bool = False, dropout: float = 0.0) -> NDArray:
         z = x @ self.W + self.b
+        use_batch_stats = training and x.shape[0] > 1
         # batch-norm
-        if training and x.shape[0] > 1:
+        if use_batch_stats:
             mu = z.mean(axis=0)
             var = z.var(axis=0) + 1e-5
-            z_hat = (z - mu) / np.sqrt(var)
+            std = np.sqrt(var)
+            z_hat = (z - mu) / std
             self.running_mean = 0.9 * self.running_mean + 0.1 * mu
             self.running_var = 0.9 * self.running_var + 0.1 * var
         else:
-            z_hat = (z - self.running_mean) / np.sqrt(self.running_var + 1e-5)
-        z_out = self.gamma * z_hat + self.beta
-        z_out = _relu(z_out)
+            mu = self.running_mean
+            std = np.sqrt(self.running_var + 1e-5)
+            z_hat = (z - mu) / std
+        bn_out = self.gamma * z_hat + self.beta
+        relu_mask = (bn_out > 0).astype(np.float32)
+        z_out = bn_out * relu_mask
+
+        dropout_mask = None
         if dropout > 0 and training:
-            mask = (np.random.rand(*z_out.shape) > dropout).astype(np.float32)
-            z_out = z_out * mask / (1.0 - dropout)
+            dropout_mask = (np.random.rand(*z_out.shape) > dropout).astype(np.float32)
+            z_out = z_out * dropout_mask / (1.0 - dropout)
+
+        if training:
+            self._cache = {
+                "x": x,
+                "z": z,
+                "mu": mu,
+                "std": std,
+                "z_hat": z_hat,
+                "relu_mask": relu_mask,
+                "dropout_mask": dropout_mask,
+                "dropout": dropout,
+                "use_batch_stats": use_batch_stats,
+                "n": x.shape[0],
+            }
         return z_out
+
+    def backward(self, grad_out: NDArray, lr: float) -> NDArray:
+        """Backprop through dropout -> ReLU -> batch-norm -> affine.
+
+        Updates W, b, gamma, beta in place via plain SGD and returns the
+        gradient w.r.t. this layer's input, so callers can chain it into
+        the previous layer. Must follow a ``forward(..., training=True)``
+        call on the same batch.
+        """
+        cache = self._cache
+        if cache is None:
+            raise RuntimeError("backward() called without a preceding training forward()")
+
+        grad = grad_out
+        if cache["dropout_mask"] is not None:
+            grad = grad * cache["dropout_mask"] / (1.0 - cache["dropout"])
+
+        grad_bn = grad * cache["relu_mask"]
+
+        z, mu, std, z_hat = cache["z"], cache["mu"], cache["std"], cache["z_hat"]
+        n = cache["n"]
+
+        d_gamma = (grad_bn * z_hat).sum(axis=0)
+        d_beta = grad_bn.sum(axis=0)
+        d_zhat = grad_bn * self.gamma
+
+        if cache["use_batch_stats"]:
+            # Exact batch-norm backward (Ioffe & Szegedy, 2015).
+            d_var = (d_zhat * (z - mu) * -0.5 * std ** -3).sum(axis=0)
+            d_mu = (d_zhat * -1.0 / std).sum(axis=0) + d_var * (-2.0 * (z - mu)).mean(axis=0)
+            d_z = d_zhat / std + d_var * 2.0 * (z - mu) / n + d_mu / n
+        else:
+            # mu/std are running (constant) stats — no batch dependence.
+            d_z = d_zhat / std
+
+        x = cache["x"]
+        d_W = x.T @ d_z
+        d_b = d_z.sum(axis=0)
+        d_x = d_z @ self.W.T
+
+        self.W -= lr * d_W
+        self.b -= lr * d_b
+        self.gamma -= lr * d_gamma
+        self.beta -= lr * d_beta
+
+        return d_x
 
     def forward_inference(self, x: NDArray, mc_dropout: float = 0.0) -> NDArray:
         """Inference with optional MC-Dropout enabled."""
@@ -240,7 +310,7 @@ class MultiTaskQSAR:
                     grads_h += d_logits @ self._heads[t].T
 
                 # Backprop through encoder (simple gradient pass)
-                self._backprop_encoder(grads_h, x_b, cfg.learning_rate, cfg.dropout)
+                self._backprop_encoder(grads_h, cfg.learning_rate)
 
                 epoch_loss += total_loss
                 n_batches += 1
@@ -430,22 +500,16 @@ class MultiTaskQSAR:
             count += 1
         return total / max(count, 1)
 
-    def _backprop_encoder(
-        self,
-        grad_h: NDArray,
-        x_b: NDArray,
-        lr: float,
-        dropout: float,
-    ) -> None:
-        """Single-step SGD update for encoder layers (simplified backprop)."""
-        # Propagate gradient through last layer only (shallow approximation)
-        if not self._encoder:
-            return
-        last = self._encoder[-1]
-        d_W = x_b.T @ grad_h if len(self._encoder) == 1 else None
-        if d_W is not None and d_W.shape == last.W.shape:
-            last.W -= lr * d_W
-            last.b -= lr * grad_h.mean(axis=0)
+    def _backprop_encoder(self, grad_h: NDArray, lr: float) -> None:
+        """Backprop the head gradient through every shared encoder layer.
+
+        Each layer's ``backward()`` updates its own weights via SGD and
+        returns the gradient w.r.t. its input, which is chained into the
+        previous layer — so the full encoder trains, not just the last layer.
+        """
+        grad = grad_h
+        for layer in reversed(self._encoder):
+            grad = layer.backward(grad, lr)
 
     def _save_best_weights(self) -> None:
         import copy

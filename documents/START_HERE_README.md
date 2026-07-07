@@ -34,7 +34,7 @@
 # - Инициализировать с README + .gitignore Python + MIT License
 
 # Локально:
-git clone https://github.com/YOUR_USERNAME/tb_drug_discovery.git
+git clone https://github.com/yhtyyar/tb_drug_discovery.git
 cd tb_drug_discovery
 git checkout -b dev
 git push -u origin dev
@@ -354,7 +354,7 @@ echo "Next: Create GitHub repo and push"
 # Назвать: tb_drug_discovery
 
 # Связать локальный с GitHub
-git remote add origin https://github.com/YOUR_USERNAME/tb_drug_discovery.git
+git remote add origin https://github.com/yhtyyar/tb_drug_discovery.git
 git branch -M main
 git push -u origin main
 

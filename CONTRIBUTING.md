@@ -6,7 +6,7 @@ Thank you for your interest in contributing to this project!
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/YOUR_USERNAME/tb_drug_discovery.git
+   git clone https://github.com/yhtyyar/tb_drug_discovery.git
    cd tb_drug_discovery
    ```
 
