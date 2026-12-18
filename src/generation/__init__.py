@@ -30,6 +30,7 @@ try:
         DDPMSampler,
         DDIMSampler,
     )
+
     HAS_DIFFUSION = True
 except ImportError:
     HAS_DIFFUSION = False
@@ -49,11 +50,13 @@ __all__ = [
 ]
 
 if HAS_DIFFUSION:
-    __all__.extend([
-        "MolecularDiffusion",
-        "DiffusionConfig",
-        "NoiseScheduler",
-        "CosineScheduler",
-        "DDPMSampler",
-        "DDIMSampler",
-    ])
+    __all__.extend(
+        [
+            "MolecularDiffusion",
+            "DiffusionConfig",
+            "NoiseScheduler",
+            "CosineScheduler",
+            "DDPMSampler",
+            "DDIMSampler",
+        ]
+    )

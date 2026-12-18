@@ -28,6 +28,7 @@ try:
     from fastapi import FastAPI, HTTPException, BackgroundTasks, Request, Response
     from fastapi.middleware.cors import CORSMiddleware
     from pydantic import BaseModel, Field, validator
+
     FASTAPI_AVAILABLE = True
 except ImportError:
     FASTAPI_AVAILABLE = False
@@ -39,8 +40,12 @@ from loguru import logger
 # Prometheus metrics (optional — graceful degradation if not installed)
 try:
     from prometheus_client import (
-        Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST,
+        Counter,
+        Histogram,
+        generate_latest,
+        CONTENT_TYPE_LATEST,
     )
+
     _req_counter = Counter(
         "tb_api_requests_total",
         "Total API requests",
@@ -115,6 +120,7 @@ async def prometheus_metrics():
     if not PROMETHEUS_AVAILABLE:
         raise HTTPException(status_code=501, detail="prometheus_client not installed")
     return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
 
 # ---------------------------------------------------------------------------
 # Global model registry (lazy loading)
@@ -220,7 +226,9 @@ class ActivityResponse(BaseModel):
 
 class GenerationRequest(BaseModel):
     num_samples: int = Field(100, ge=1, le=5000, description="Number of molecules to generate")
-    training_smiles: Optional[List[str]] = Field(None, description="Training SMILES for novelty calc")
+    training_smiles: Optional[List[str]] = Field(
+        None, description="Training SMILES for novelty calc"
+    )
     temperature: float = Field(1.0, ge=0.1, le=2.0)
 
 
@@ -248,6 +256,7 @@ class BatchScreeningResponse(BaseModel):
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _smiles_to_features(smiles: str) -> Optional[np.ndarray]:
     """Compute descriptor vector for one SMILES string."""
     calc = get_descriptor_calculator()
@@ -270,15 +279,27 @@ def _predict_one(smiles: str, model: QSARModel) -> MoleculeResult:
     if canonical is None:
         if PROMETHEUS_AVAILABLE:
             _invalid_smiles.inc()
-        return MoleculeResult(smiles=smiles, valid=False, canonical_smiles=None,
-                               predicted_pic50=None, predicted_active=None,
-                               probability_active=None, error="Invalid SMILES")
+        return MoleculeResult(
+            smiles=smiles,
+            valid=False,
+            canonical_smiles=None,
+            predicted_pic50=None,
+            predicted_active=None,
+            probability_active=None,
+            error="Invalid SMILES",
+        )
 
     features = _smiles_to_features(canonical)
     if features is None:
-        return MoleculeResult(smiles=smiles, valid=True, canonical_smiles=canonical,
-                               predicted_pic50=None, predicted_active=None,
-                               probability_active=None, error="Descriptor calculation failed")
+        return MoleculeResult(
+            smiles=smiles,
+            valid=True,
+            canonical_smiles=canonical,
+            predicted_pic50=None,
+            predicted_active=None,
+            probability_active=None,
+            error="Descriptor calculation failed",
+        )
 
     try:
         if PROMETHEUS_AVAILABLE:
@@ -286,24 +307,43 @@ def _predict_one(smiles: str, model: QSARModel) -> MoleculeResult:
         if model.task == "regression":
             pic50 = float(model.predict(features)[0])
             active = pic50 >= 7.0
-            return MoleculeResult(smiles=smiles, valid=True, canonical_smiles=canonical,
-                                   predicted_pic50=round(pic50, 3), predicted_active=active,
-                                   probability_active=None, error=None)
+            return MoleculeResult(
+                smiles=smiles,
+                valid=True,
+                canonical_smiles=canonical,
+                predicted_pic50=round(pic50, 3),
+                predicted_active=active,
+                probability_active=None,
+                error=None,
+            )
         else:
             pred = int(model.predict(features)[0])
             proba = float(model.predict_proba(features)[0, 1])
-            return MoleculeResult(smiles=smiles, valid=True, canonical_smiles=canonical,
-                                   predicted_pic50=None, predicted_active=bool(pred),
-                                   probability_active=round(proba, 4), error=None)
+            return MoleculeResult(
+                smiles=smiles,
+                valid=True,
+                canonical_smiles=canonical,
+                predicted_pic50=None,
+                predicted_active=bool(pred),
+                probability_active=round(proba, 4),
+                error=None,
+            )
     except Exception as e:
-        return MoleculeResult(smiles=smiles, valid=True, canonical_smiles=canonical,
-                               predicted_pic50=None, predicted_active=None,
-                               probability_active=None, error=str(e))
+        return MoleculeResult(
+            smiles=smiles,
+            valid=True,
+            canonical_smiles=canonical,
+            predicted_pic50=None,
+            predicted_active=None,
+            probability_active=None,
+            error=str(e),
+        )
 
 
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
+
 
 @app.get("/health")
 async def health():
@@ -338,17 +378,20 @@ async def predict_activity(request: ActivityRequest, background_tasks: Backgroun
 
     results = [_predict_one(smi, model) for smi in request.smiles]
     n_valid = sum(r.valid for r in results)
-    n_predicted = sum(r.predicted_pic50 is not None or r.predicted_active is not None
-                      for r in results)
+    n_predicted = sum(
+        r.predicted_pic50 is not None or r.predicted_active is not None for r in results
+    )
 
     # Async drift detection — does not block the response
     valid_results = [r for r in results if r.valid and r.error is None]
     if valid_results and model.feature_names:
-        feat_matrix = np.array([
-            [_smiles_to_features(r.canonical_smiles or r.smiles)]
-            for r in valid_results
-            if _smiles_to_features(r.canonical_smiles or r.smiles) is not None
-        ])
+        feat_matrix = np.array(
+            [
+                [_smiles_to_features(r.canonical_smiles or r.smiles)]
+                for r in valid_results
+                if _smiles_to_features(r.canonical_smiles or r.smiles) is not None
+            ]
+        )
         if feat_matrix.ndim == 3:
             feat_matrix = feat_matrix.squeeze(1)
         if feat_matrix.size > 0:
@@ -387,11 +430,11 @@ async def batch_screening(request: BatchScreeningRequest):
             reverse=True,
         )
 
-    top_k = scored[:request.top_k]
+    top_k = scored[: request.top_k]
     n_predicted_active = sum(
-        1 for r in valid_results
-        if (r.predicted_pic50 or 0) >= request.activity_threshold
-        or r.predicted_active is True
+        1
+        for r in valid_results
+        if (r.predicted_pic50 or 0) >= request.activity_threshold or r.predicted_active is True
     )
 
     return BatchScreeningResponse(
@@ -415,13 +458,14 @@ async def generation_metrics_endpoint(request: GenerationRequest):
     # For now, accept generated SMILES via the training_smiles field and return metrics
     raise HTTPException(
         status_code=501,
-        detail="Pass generated SMILES directly; use evaluate_generation() in Python code."
+        detail="Pass generated SMILES directly; use evaluate_generation() in Python code.",
     )
 
 
 # ---------------------------------------------------------------------------
 # ADMET prediction endpoint
 # ---------------------------------------------------------------------------
+
 
 class ADMETRequest(BaseModel):
     smiles: List[str] = Field(..., min_length=1, max_length=100, description="List of SMILES")
@@ -462,6 +506,7 @@ async def predict_admet(request: ADMETRequest):
     t0 = time.time()
     try:
         from admet.predictor import ADMETPredictor
+
         predictor = ADMETPredictor()
     except ImportError:
         raise HTTPException(status_code=503, detail="ADMET module not available")
@@ -470,29 +515,38 @@ async def predict_admet(request: ADMETRequest):
     for smi in request.smiles:
         try:
             r = predictor.predict(smi)
-            results.append(ADMETEndpointResult(
-                smiles=smi,
-                solubility_log_s=r.solubility_log_s,
-                bbb_penetration=r.bbb_penetration,
-                herg_inhibition=r.herg_inhibition,
-                ames_mutagenicity=r.ames_mutagenicity,
-                hepatotoxicity=r.hepatotoxicity,
-                oral_bioavailability=r.oral_bioavailability,
-                qed=r.qed,
-                lipinski_pass=r.lipinski_pass,
-                admet_score=r.admet_score,
-                concerns=r.flag_concerns(),
-            ))
+            results.append(
+                ADMETEndpointResult(
+                    smiles=smi,
+                    solubility_log_s=r.solubility_log_s,
+                    bbb_penetration=r.bbb_penetration,
+                    herg_inhibition=r.herg_inhibition,
+                    ames_mutagenicity=r.ames_mutagenicity,
+                    hepatotoxicity=r.hepatotoxicity,
+                    oral_bioavailability=r.oral_bioavailability,
+                    qed=r.qed,
+                    lipinski_pass=r.lipinski_pass,
+                    admet_score=r.admet_score,
+                    concerns=r.flag_concerns(),
+                )
+            )
         except Exception as exc:
             logger.warning("ADMET prediction failed for {}: {}", smi, exc)
-            results.append(ADMETEndpointResult(
-                smiles=smi,
-                solubility_log_s=0.0, bbb_penetration=0.0,
-                herg_inhibition=0.0, ames_mutagenicity=0.0,
-                hepatotoxicity=0.0, oral_bioavailability=0.0,
-                qed=0.0, lipinski_pass=False, admet_score=0.0,
-                concerns=["prediction_failed"],
-            ))
+            results.append(
+                ADMETEndpointResult(
+                    smiles=smi,
+                    solubility_log_s=0.0,
+                    bbb_penetration=0.0,
+                    herg_inhibition=0.0,
+                    ames_mutagenicity=0.0,
+                    hepatotoxicity=0.0,
+                    oral_bioavailability=0.0,
+                    qed=0.0,
+                    lipinski_pass=False,
+                    admet_score=0.0,
+                    concerns=["prediction_failed"],
+                )
+            )
 
     return ADMETResponse(
         results=results,
@@ -503,6 +557,7 @@ async def predict_admet(request: ADMETRequest):
 # ---------------------------------------------------------------------------
 # Multi-task QSAR endpoint
 # ---------------------------------------------------------------------------
+
 
 class MultiTaskRequest(BaseModel):
     smiles: List[str] = Field(..., min_length=1, max_length=500)
@@ -554,22 +609,26 @@ async def predict_multitask(request: MultiTaskRequest):
         raise HTTPException(
             status_code=404,
             detail=f"Multi-task model not found at {request.model_path}. "
-                   "Train it first with scripts/train_multitask.py",
+            "Train it first with scripts/train_multitask.py",
         )
 
     model = MultiTaskQSAR.load(request.model_path)
-    dummy_ds = MultiTaskDataset(request.smiles, {t: np.full(len(request.smiles), np.nan) for t in request.targets})
+    dummy_ds = MultiTaskDataset(
+        request.smiles, {t: np.full(len(request.smiles), np.nan) for t in request.targets}
+    )
     X = compute_descriptors(dummy_ds)
     proba = model.predict_proba(X)
     unc = model.predict_uncertainty(X)
 
     results = []
     for i, smi in enumerate(request.smiles):
-        results.append(MultiTaskPrediction(
-            smiles=smi,
-            predictions={t: float(proba[t][i]) for t in model.targets if t in proba},
-            uncertainties={t: float(unc[t][i]) for t in model.targets if t in unc},
-        ))
+        results.append(
+            MultiTaskPrediction(
+                smiles=smi,
+                predictions={t: float(proba[t][i]) for t in model.targets if t in proba},
+                uncertainties={t: float(unc[t][i]) for t in model.targets if t in unc},
+            )
+        )
 
     return MultiTaskResponse(
         results=results,
@@ -581,6 +640,7 @@ async def predict_multitask(request: MultiTaskRequest):
 # ---------------------------------------------------------------------------
 # SAR cliff analysis endpoint
 # ---------------------------------------------------------------------------
+
 
 class SARRequest(BaseModel):
     smiles: List[str] = Field(..., min_length=2, max_length=1000)
@@ -615,7 +675,10 @@ async def sar_cliff_analysis(request: SARRequest):
     t0 = time.time()
     try:
         from analysis.sar_analysis import (
-            SARCliffConfig, detect_sar_cliffs, cliff_summary, activity_landscape_index
+            SARCliffConfig,
+            detect_sar_cliffs,
+            cliff_summary,
+            activity_landscape_index,
         )
     except ImportError:
         raise HTTPException(status_code=503, detail="SAR analysis module unavailable")
@@ -636,8 +699,10 @@ async def sar_cliff_analysis(request: SARRequest):
         n_cliffs=len(cliffs),
         cliffs=[
             SARCliffResult(
-                smiles_a=c.smiles_a, smiles_b=c.smiles_b,
-                similarity=c.similarity, delta_activity=c.delta_activity,
+                smiles_a=c.smiles_a,
+                smiles_b=c.smiles_b,
+                similarity=c.similarity,
+                delta_activity=c.delta_activity,
                 cliff_score=c.cliff_score,
             )
             for c in cliffs[:50]  # cap response size

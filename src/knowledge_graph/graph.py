@@ -155,10 +155,14 @@ class KnowledgeGraph:
         """Return neighbouring entities."""
         if direction == "out":
             rels = self._adj.get(entity_id, [])
-            ids = [r.tail_id for r in rels if relation_type is None or r.relation_type == relation_type]
+            ids = [
+                r.tail_id for r in rels if relation_type is None or r.relation_type == relation_type
+            ]
         else:
             rels = self._rev_adj.get(entity_id, [])
-            ids = [r.head_id for r in rels if relation_type is None or r.relation_type == relation_type]
+            ids = [
+                r.head_id for r in rels if relation_type is None or r.relation_type == relation_type
+            ]
         return [self._entities[i] for i in ids if i in self._entities]
 
     def triples(self) -> list[tuple[str, str, str]]:
@@ -190,17 +194,19 @@ class KnowledgeGraph:
         for r in self._relations:
             h = self._entities.get(r.head_id)
             t = self._entities.get(r.tail_id)
-            rows.append({
-                "head_id": r.head_id,
-                "head_name": h.name if h else r.head_id,
-                "head_type": h.entity_type.value if h else "unknown",
-                "relation": r.relation_type.value,
-                "tail_id": r.tail_id,
-                "tail_name": t.name if t else r.tail_id,
-                "tail_type": t.entity_type.value if t else "unknown",
-                "weight": r.weight,
-                "source": r.source,
-            })
+            rows.append(
+                {
+                    "head_id": r.head_id,
+                    "head_name": h.name if h else r.head_id,
+                    "head_type": h.entity_type.value if h else "unknown",
+                    "relation": r.relation_type.value,
+                    "tail_id": r.tail_id,
+                    "tail_name": t.name if t else r.tail_id,
+                    "tail_type": t.entity_type.value if t else "unknown",
+                    "weight": r.weight,
+                    "source": r.source,
+                }
+            )
         return pd.DataFrame(rows)
 
     def entity_index(self) -> dict[str, int]:
@@ -268,7 +274,12 @@ def save_graph(kg: KnowledgeGraph, path: str) -> None:
     import joblib
 
     joblib.dump(kg, path)
-    logger.info("KnowledgeGraph saved → %s (%d entities, %d relations)", path, len(kg._entities), len(kg._relations))
+    logger.info(
+        "KnowledgeGraph saved → %s (%d entities, %d relations)",
+        path,
+        len(kg._entities),
+        len(kg._relations),
+    )
 
 
 def load_graph(path: str) -> KnowledgeGraph:

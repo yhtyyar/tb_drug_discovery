@@ -22,6 +22,7 @@ from loguru import logger
 try:
     from rdkit import Chem
     from rdkit.Chem.Scaffolds import MurckoScaffold
+
     RDKIT_AVAILABLE = True
 except ImportError:
     RDKIT_AVAILABLE = False
@@ -92,8 +93,7 @@ def scaffold_split(
         >>> train_idx, val_idx, test_idx = scaffold_split(smiles, 0.7, 0.15, 0.15)
         >>> print(f"Train: {len(train_idx)}, Val: {len(val_idx)}, Test: {len(test_idx)}")
     """
-    assert abs(frac_train + frac_val + frac_test - 1.0) < 1e-6, \
-        "Fractions must sum to 1.0"
+    assert abs(frac_train + frac_val + frac_test - 1.0) < 1e-6, "Fractions must sum to 1.0"
 
     n = len(smiles_list)
     rng = random.Random(random_seed)
@@ -206,16 +206,13 @@ def scaffold_k_fold(
     for fold_idx in range(n_folds):
         test_idx = fold_buckets[fold_idx]
         train_idx = [
-            idx for i, bucket in enumerate(fold_buckets)
-            if i != fold_idx
-            for idx in bucket
+            idx for i, bucket in enumerate(fold_buckets) if i != fold_idx for idx in bucket
         ]
         splits.append((train_idx, test_idx))
 
     fold_sizes = [len(fold_buckets[i]) for i in range(n_folds)]
     logger.info(
-        f"Scaffold {n_folds}-fold: sizes = {fold_sizes}, "
-        f"scaffolds = {len(scaffold_to_indices)}"
+        f"Scaffold {n_folds}-fold: sizes = {fold_sizes}, scaffolds = {len(scaffold_to_indices)}"
     )
 
     return splits

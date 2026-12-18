@@ -21,6 +21,7 @@ pytest.importorskip("rdkit")
 @pytest.fixture(scope="module")
 def std():
     from data.mol_standardizer import MoleculeStandardizer
+
     return MoleculeStandardizer(
         remove_salts=True,
         neutralize=True,
@@ -49,8 +50,8 @@ class TestTautomerCanonicalization:
     def test_keto_enol_tautomers_same(self, std):
         """Keto and enol form of acetaldehyde hydrate (conceptual)."""
         # 2-hydroxypyridine ↔ pyridin-2(1H)-one
-        s1 = std.standardize("Oc1ccccn1")     # 2-hydroxypyridine
-        s2 = std.standardize("O=c1cccc[nH]1") # pyridin-2(1H)-one
+        s1 = std.standardize("Oc1ccccn1")  # 2-hydroxypyridine
+        s2 = std.standardize("O=c1cccc[nH]1")  # pyridin-2(1H)-one
         assert s1 is not None
         assert s2 is not None
         assert s1 == s2, f"Tautomers differ: {s1} != {s2}"

@@ -62,8 +62,8 @@ class GaussianProcess:
     def _rbf(self, X1: NDArray, X2: NDArray) -> NDArray:
         """Squared-exponential kernel K(X1, X2)."""
         diff = X1[:, None, :] - X2[None, :, :]
-        sq_dist = (diff ** 2).sum(axis=2)
-        return self.signal_var * np.exp(-0.5 * sq_dist / self.length_scale ** 2)
+        sq_dist = (diff**2).sum(axis=2)
+        return self.signal_var * np.exp(-0.5 * sq_dist / self.length_scale**2)
 
     def fit(self, X: NDArray, y: NDArray) -> "GaussianProcess":
         """Fit GP to training data (X, y)."""
@@ -127,25 +127,19 @@ class GaussianProcess:
 # ---------------------------------------------------------------------------
 
 
-def ucb_acquisition(
-    mu: NDArray, sigma: NDArray, beta: float = 2.0
-) -> NDArray:
+def ucb_acquisition(mu: NDArray, sigma: NDArray, beta: float = 2.0) -> NDArray:
     """Upper Confidence Bound: μ + β·σ."""
     return mu + beta * np.sqrt(sigma)
 
 
-def ei_acquisition(
-    mu: NDArray, sigma: NDArray, y_best: float, xi: float = 0.01
-) -> NDArray:
+def ei_acquisition(mu: NDArray, sigma: NDArray, y_best: float, xi: float = 0.01) -> NDArray:
     """Expected Improvement."""
     sigma = np.sqrt(sigma) + 1e-9
     z = (mu - y_best - xi) / sigma
     return (mu - y_best - xi) * norm.cdf(z) + sigma * norm.pdf(z)
 
 
-def pi_acquisition(
-    mu: NDArray, sigma: NDArray, y_best: float, xi: float = 0.01
-) -> NDArray:
+def pi_acquisition(mu: NDArray, sigma: NDArray, y_best: float, xi: float = 0.01) -> NDArray:
     """Probability of Improvement."""
     sigma = np.sqrt(sigma) + 1e-9
     z = (mu - y_best - xi) / sigma
@@ -162,12 +156,12 @@ class BOLSConfig:
     n_initial: int = 20
     n_iterations: int = 50
     n_candidates: int = 500
-    acquisition: str = "ucb"     # 'ucb' | 'ei' | 'pi'
-    beta: float = 2.0            # UCB exploration coefficient
-    xi: float = 0.01             # EI/PI exploration parameter
+    acquisition: str = "ucb"  # 'ucb' | 'ei' | 'pi'
+    beta: float = 2.0  # UCB exploration coefficient
+    xi: float = 0.01  # EI/PI exploration parameter
     latent_dim: int = 128
     random_seed: int = 42
-    batch_size: int = 5          # molecules to evaluate per iteration
+    batch_size: int = 5  # molecules to evaluate per iteration
 
 
 class BayesianLatentOptimizer:
@@ -249,9 +243,7 @@ class BayesianLatentOptimizer:
             self.smiles_history.append(smi)
             self.reward_history.append(float(r))
 
-        logger.info(
-            "BOLS initialized: %d points, best_reward=%.4f", n, self.y_best
-        )
+        logger.info("BOLS initialized: %d points, best_reward=%.4f", n, self.y_best)
 
     def step(self) -> dict[str, Any]:
         """Run one BO iteration: fit GP → maximize acquisition → evaluate."""
@@ -308,7 +300,9 @@ class BayesianLatentOptimizer:
             if (i + 1) % 10 == 0:
                 logger.info(
                     "BOLS iteration %d/%d — best_reward=%.4f",
-                    i + 1, n, log["best_reward"],
+                    i + 1,
+                    n,
+                    log["best_reward"],
                 )
 
         return self.iteration_logs
@@ -318,9 +312,7 @@ class BayesianLatentOptimizer:
         if not self.reward_history:
             return []
         idx = np.argsort(self.reward_history)[::-1][:top_k]
-        return [
-            (self.smiles_history[i], self.reward_history[i]) for i in idx
-        ]
+        return [(self.smiles_history[i], self.reward_history[i]) for i in idx]
 
     def convergence_plot_data(self) -> dict[str, list]:
         """Return data for a convergence plot (cumulative best reward)."""

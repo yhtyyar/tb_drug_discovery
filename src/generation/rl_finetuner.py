@@ -108,8 +108,7 @@ class REINFORCEFinetuner:
         # Update baseline (exponential moving average)
         mean_reward = rewards_tensor.mean().item()
         self.baseline = (
-            self.baseline_decay * self.baseline +
-            (1 - self.baseline_decay) * mean_reward
+            self.baseline_decay * self.baseline + (1 - self.baseline_decay) * mean_reward
         )
 
         # Calculate advantages
@@ -175,10 +174,7 @@ class REINFORCEFinetuner:
 
         rewards = self.reward_fn(smiles_list)
 
-        results = [
-            {"smiles": smi, "reward": rew}
-            for smi, rew in zip(smiles_list, rewards)
-        ]
+        results = [{"smiles": smi, "reward": rew} for smi, rew in zip(smiles_list, rewards)]
 
         # Sort by reward
         results.sort(key=lambda x: x["reward"], reverse=True)
@@ -256,10 +252,12 @@ class CompositeReward:
                 from rdkit.Chem import RDConfig
                 import os
                 import sys
+
                 contrib_path = os.path.join(RDConfig.RDContribDir, "SA_Score")
                 if contrib_path not in sys.path:
                     sys.path.append(contrib_path)
                 import sascorer
+
                 sa = sascorer.calculateScore(mol)
             except Exception:
                 sa = 5.0  # Neutral if not available
@@ -299,6 +297,7 @@ def create_reward_function(
     Returns:
         Reward function compatible with REINFORCEFinetuner.
     """
+
     def activity_predictor(smiles_list: List[str]) -> List[float]:
         """Predict activity using QSAR model."""
         # Compute descriptors

@@ -54,12 +54,14 @@ from utils.logger import setup_logger
 try:
     import mlflow
     import mlflow.sklearn
+
     HAS_MLFLOW = True
 except ImportError:
     HAS_MLFLOW = False
 
 try:
     import optuna
+
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     HAS_OPTUNA = True
 except ImportError:
@@ -67,6 +69,7 @@ except ImportError:
 
 try:
     from models.calibration import QSARCalibrator
+
     HAS_CALIBRATOR = True
 except ImportError:
     HAS_CALIBRATOR = False
@@ -81,31 +84,32 @@ def parse_args() -> argparse.Namespace:
         description="Train QSAR model for TB drug discovery",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    p.add_argument("--data", default="data/raw/chembl_inhA.csv",
-                   help="Path to input CSV file")
-    p.add_argument("--output", default="models",
-                   help="Output directory for model and artefacts")
-    p.add_argument("--task", choices=["regression", "classification"],
-                   default="classification",
-                   help="Task type")
-    p.add_argument("--threshold", type=float, default=6.0,
-                   help="pIC50 threshold for activity classification")
-    p.add_argument("--n-estimators", type=int, default=100,
-                   help="Number of trees in Random Forest")
-    p.add_argument("--n-folds", type=int, default=5,
-                   help="Number of cross-validation folds")
-    p.add_argument("--seed", type=int, default=42,
-                   help="Random seed")
-    p.add_argument("--split", choices=["random", "scaffold"], default="scaffold",
-                   help="Data splitting strategy")
-    p.add_argument("--config", default=None,
-                   help="Path to YAML configuration file")
-    p.add_argument("--n-trials", type=int, default=0,
-                   help="Optuna hyperopt trials (0 = disabled)")
-    p.add_argument("--use-mlflow", action="store_true", default=False,
-                   help="Enable MLflow experiment tracking")
-    p.add_argument("--experiment-name", default="tb-qsar",
-                   help="MLflow experiment name")
+    p.add_argument("--data", default="data/raw/chembl_inhA.csv", help="Path to input CSV file")
+    p.add_argument("--output", default="models", help="Output directory for model and artefacts")
+    p.add_argument(
+        "--task",
+        choices=["regression", "classification"],
+        default="classification",
+        help="Task type",
+    )
+    p.add_argument(
+        "--threshold", type=float, default=6.0, help="pIC50 threshold for activity classification"
+    )
+    p.add_argument("--n-estimators", type=int, default=100, help="Number of trees in Random Forest")
+    p.add_argument("--n-folds", type=int, default=5, help="Number of cross-validation folds")
+    p.add_argument("--seed", type=int, default=42, help="Random seed")
+    p.add_argument(
+        "--split",
+        choices=["random", "scaffold"],
+        default="scaffold",
+        help="Data splitting strategy",
+    )
+    p.add_argument("--config", default=None, help="Path to YAML configuration file")
+    p.add_argument("--n-trials", type=int, default=0, help="Optuna hyperopt trials (0 = disabled)")
+    p.add_argument(
+        "--use-mlflow", action="store_true", default=False, help="Enable MLflow experiment tracking"
+    )
+    p.add_argument("--experiment-name", default="tb-qsar", help="MLflow experiment name")
     return p.parse_args()
 
 
@@ -114,9 +118,7 @@ def parse_args() -> argparse.Namespace:
 # --------------------------------------------------------------------------- #
 def _dataset_hash(df: pd.DataFrame) -> str:
     """MD5 hash of the raw dataframe bytes for provenance tracking."""
-    return hashlib.md5(
-        pd.util.hash_pandas_object(df, index=True).values.tobytes()
-    ).hexdigest()
+    return hashlib.md5(pd.util.hash_pandas_object(df, index=True).values.tobytes()).hexdigest()
 
 
 def _provenance(df_raw: pd.DataFrame, args: argparse.Namespace) -> dict:
@@ -136,10 +138,12 @@ def _provenance(df_raw: pd.DataFrame, args: argparse.Namespace) -> dict:
 # --------------------------------------------------------------------------- #
 def build_preprocessor() -> Pipeline:
     """Return an unfitted Imputer + RobustScaler pipeline."""
-    return Pipeline([
-        ("imputer", SimpleImputer(strategy="median")),
-        ("scaler", RobustScaler()),
-    ])
+    return Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="median")),
+            ("scaler", RobustScaler()),
+        ]
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -179,12 +183,10 @@ def split_data(
     else:
         logger.info("Using random splitting (80/20)...")
         from sklearn.model_selection import train_test_split
+
         stratify = y if args.task == "classification" else None
-        X_train, X_test, y_train, y_test, smiles_train, smiles_test = (
-            train_test_split(X, y, smiles,
-                             test_size=0.2,
-                             random_state=args.seed,
-                             stratify=stratify)
+        X_train, X_test, y_train, y_test, smiles_train, smiles_test = train_test_split(
+            X, y, smiles, test_size=0.2, random_state=args.seed, stratify=stratify
         )
 
     logger.info(f"Split sizes — train: {len(X_train)}, test: {len(X_test)}")
@@ -201,13 +203,16 @@ def _optuna_objective(trial, X_train, y_train, args):
         "max_depth": trial.suggest_int("max_depth", 3, 20),
         "min_samples_split": trial.suggest_int("min_samples_split", 2, 20),
         "min_samples_leaf": trial.suggest_int("min_samples_leaf", 1, 10),
-        "max_features": trial.suggest_categorical("max_features",
-                                                   ["sqrt", "log2", 0.5]),
+        "max_features": trial.suggest_categorical("max_features", ["sqrt", "log2", 0.5]),
     }
     model = QSARModel(task=args.task, random_seed=args.seed, **params)
     cv = cross_validate_model(
-        model.model, X_train, y_train,
-        n_folds=3, task=args.task, random_seed=args.seed,
+        model.model,
+        X_train,
+        y_train,
+        n_folds=3,
+        task=args.task,
+        random_seed=args.seed,
     )
     return cv["roc_auc_mean"] if args.task == "classification" else cv["r2_mean"]
 
@@ -218,15 +223,15 @@ def run_optuna(X_train, y_train, args) -> dict:
         logger.warning("Optuna not installed — skipping hyperopt.")
         return {}
     logger.info(f"Running Optuna hyperopt with {args.n_trials} trials...")
-    study = optuna.create_study(direction="maximize",
-                                sampler=optuna.samplers.TPESampler(seed=args.seed))
+    study = optuna.create_study(
+        direction="maximize", sampler=optuna.samplers.TPESampler(seed=args.seed)
+    )
     study.optimize(
         lambda trial: _optuna_objective(trial, X_train, y_train, args),
         n_trials=args.n_trials,
         show_progress_bar=False,
     )
-    logger.info(f"Best params: {study.best_params}  "
-                f"value={study.best_value:.4f}")
+    logger.info(f"Best params: {study.best_params}  value={study.best_value:.4f}")
     return study.best_params
 
 
@@ -238,7 +243,9 @@ def compute_learning_curves(estimator, X, y, args) -> dict:
     logger.info("Computing learning curves...")
     scoring = "roc_auc" if args.task == "classification" else "r2"
     train_sizes, train_scores, val_scores = learning_curve(
-        estimator, X, y,
+        estimator,
+        X,
+        y,
         cv=min(args.n_folds, 5),
         scoring=scoring,
         train_sizes=np.linspace(0.1, 1.0, 8),
@@ -262,18 +269,18 @@ def _start_mlflow_run(args) -> object:
     if not (args.use_mlflow and HAS_MLFLOW):
         return None
     mlflow.set_experiment(args.experiment_name)
-    run = mlflow.start_run(
-        run_name=f"{args.task}-{args.split}-{datetime.now():%Y%m%d-%H%M%S}"
+    run = mlflow.start_run(run_name=f"{args.task}-{args.split}-{datetime.now():%Y%m%d-%H%M%S}")
+    mlflow.log_params(
+        {
+            "task": args.task,
+            "split_strategy": args.split,
+            "n_estimators": args.n_estimators,
+            "threshold": args.threshold,
+            "n_folds": args.n_folds,
+            "seed": args.seed,
+            "n_optuna_trials": args.n_trials,
+        }
     )
-    mlflow.log_params({
-        "task": args.task,
-        "split_strategy": args.split,
-        "n_estimators": args.n_estimators,
-        "threshold": args.threshold,
-        "n_folds": args.n_folds,
-        "seed": args.seed,
-        "n_optuna_trials": args.n_trials,
-    })
     logger.info(f"MLflow run started: {mlflow.get_tracking_uri()}")
     return run
 
@@ -365,9 +372,7 @@ def main() -> int:
     # Step 5: Split data (scaffold or random)
     # ------------------------------------------------------------------ #
     logger.info("Step 5: Splitting data...")
-    X_train, X_test, y_train, y_test = split_data(
-        df_model, feature_cols, target_col, args
-    )
+    X_train, X_test, y_train, y_test = split_data(df_model, feature_cols, target_col, args)
 
     # ------------------------------------------------------------------ #
     # Step 6: Fit preprocessor ONLY on X_train (no leakage)
@@ -407,8 +412,12 @@ def main() -> int:
     # ------------------------------------------------------------------ #
     logger.info(f"Step 9: {args.n_folds}-fold cross-validation...")
     cv_results = cross_validate_model(
-        model.model, X_train_pp, y_train,
-        n_folds=args.n_folds, task=args.task, random_seed=args.seed,
+        model.model,
+        X_train_pp,
+        y_train,
+        n_folds=args.n_folds,
+        task=args.task,
+        random_seed=args.seed,
     )
 
     # ------------------------------------------------------------------ #
@@ -489,7 +498,9 @@ def main() -> int:
     # Step 14: MLflow logging
     # ------------------------------------------------------------------ #
     _log_mlflow_results(
-        test_metrics, all_metrics["cv_results"], model,
+        test_metrics,
+        all_metrics["cv_results"],
+        model,
         [model_path, metrics_path, importance_path, lc_path, preprocessor_path],
         mlflow_run,
     )

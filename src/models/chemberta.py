@@ -51,6 +51,7 @@ def _check_transformers() -> None:
     if _TRANSFORMERS_AVAILABLE is None:
         try:
             import transformers  # noqa: F401
+
             _TRANSFORMERS_AVAILABLE = True
         except ImportError:
             _TRANSFORMERS_AVAILABLE = False
@@ -58,6 +59,7 @@ def _check_transformers() -> None:
     if _TORCH_AVAILABLE is None:
         try:
             import torch  # noqa: F401
+
             _TORCH_AVAILABLE = True
         except ImportError:
             _TORCH_AVAILABLE = False
@@ -79,6 +81,7 @@ def _check_transformers() -> None:
 # ---------------------------------------------------------------------------
 # ChemBERTa Featurizer
 # ---------------------------------------------------------------------------
+
 
 class ChemBERTaFeaturizer:
     """Converts SMILES strings to fixed-size embeddings using ChemBERTa.
@@ -141,6 +144,7 @@ class ChemBERTaFeaturizer:
         if device is None:
             try:
                 import torch
+
                 self.device = "cuda" if torch.cuda.is_available() else "cpu"
             except ImportError:
                 self.device = "cpu"
@@ -210,6 +214,7 @@ class ChemBERTaFeaturizer:
 
         try:
             from tqdm import tqdm
+
             use_tqdm = True
         except ImportError:
             use_tqdm = False
@@ -234,9 +239,7 @@ class ChemBERTaFeaturizer:
 
         return np.vstack(all_embeddings).astype(np.float32)
 
-    def encode_with_attention(
-        self, smiles_list: List[str]
-    ) -> Tuple[np.ndarray, List[np.ndarray]]:
+    def encode_with_attention(self, smiles_list: List[str]) -> Tuple[np.ndarray, List[np.ndarray]]:
         """Encode SMILES and return both embeddings and attention weights.
 
         Attention weights can be visualised to understand which atoms /
@@ -277,17 +280,13 @@ class ChemBERTaFeaturizer:
                     )
                     inputs = {k: v.to(self.device) for k, v in inputs.items()}
 
-                    outputs = self._model(
-                        **inputs, output_attentions=True, return_dict=True
-                    )
+                    outputs = self._model(**inputs, output_attentions=True, return_dict=True)
 
                     emb = self._pool(outputs.last_hidden_state)
                     embeddings_list.append(emb.cpu().numpy()[0])
 
                     # Stack attention from all layers: (n_layers, n_heads, seq, seq)
-                    attn_stacked = np.stack(
-                        [a.cpu().numpy()[0] for a in outputs.attentions]
-                    )
+                    attn_stacked = np.stack([a.cpu().numpy()[0] for a in outputs.attentions])
                     attention_list.append(attn_stacked)
 
                 except Exception as exc:
@@ -389,6 +388,7 @@ class ChemBERTaFeaturizer:
 # ChemBERTa QSAR model
 # ---------------------------------------------------------------------------
 
+
 class ChemBERTaQSAR:
     """End-to-end QSAR model using ChemBERTa embeddings.
 
@@ -455,6 +455,7 @@ class ChemBERTaQSAR:
             )
         else:
             from sklearn.ensemble import RandomForestRegressor
+
             estimator = RandomForestRegressor(
                 n_estimators=n_estimators,
                 random_state=random_seed,
@@ -528,6 +529,7 @@ class ChemBERTaQSAR:
 # ---------------------------------------------------------------------------
 # Representation comparison utility
 # ---------------------------------------------------------------------------
+
 
 def compare_representations(
     smiles_list: List[str],
@@ -606,25 +608,31 @@ def compare_representations(
     logger.info("Evaluating Morgan FP (2048 bits)...")
     morgan_X = _compute_morgan_fp(smiles_list, n_bits=2048, radius=2)
     morgan_pipe = Pipeline([("scaler", RobustScaler()), ("rf", rf)])
-    morgan_scores = cross_val_score(morgan_pipe, morgan_X, y, cv=cv_splitter, scoring=scoring, n_jobs=-1)
-    results.append({
-        "representation": "Morgan FP (2048)",
-        "mean_score": float(np.mean(morgan_scores)),
-        "std_score": float(np.std(morgan_scores)),
-        "cv_scores": morgan_scores.tolist(),
-    })
+    morgan_scores = cross_val_score(
+        morgan_pipe, morgan_X, y, cv=cv_splitter, scoring=scoring, n_jobs=-1
+    )
+    results.append(
+        {
+            "representation": "Morgan FP (2048)",
+            "mean_score": float(np.mean(morgan_scores)),
+            "std_score": float(np.std(morgan_scores)),
+            "cv_scores": morgan_scores.tolist(),
+        }
+    )
 
     # --- ECFP4 (1024 bits, radius 2, use_features=True) ---
     logger.info("Evaluating ECFP4 (1024 bits)...")
     ecfp_X = _compute_morgan_fp(smiles_list, n_bits=1024, radius=2, use_features=True)
     ecfp_pipe = Pipeline([("scaler", RobustScaler()), ("rf", rf)])
     ecfp_scores = cross_val_score(ecfp_pipe, ecfp_X, y, cv=cv_splitter, scoring=scoring, n_jobs=-1)
-    results.append({
-        "representation": "ECFP4 (1024)",
-        "mean_score": float(np.mean(ecfp_scores)),
-        "std_score": float(np.std(ecfp_scores)),
-        "cv_scores": ecfp_scores.tolist(),
-    })
+    results.append(
+        {
+            "representation": "ECFP4 (1024)",
+            "mean_score": float(np.mean(ecfp_scores)),
+            "std_score": float(np.std(ecfp_scores)),
+            "cv_scores": ecfp_scores.tolist(),
+        }
+    )
 
     # --- ChemBERTa ---
     logger.info("Evaluating ChemBERTa (%s)...", chemberta_model)
@@ -640,20 +648,24 @@ def compare_representations(
         chemberta_scores = cross_val_score(
             chemberta_pipe, chemberta_X, y, cv=cv_splitter, scoring=scoring, n_jobs=-1
         )
-        results.append({
-            "representation": "ChemBERTa CLS",
-            "mean_score": float(np.mean(chemberta_scores)),
-            "std_score": float(np.std(chemberta_scores)),
-            "cv_scores": chemberta_scores.tolist(),
-        })
+        results.append(
+            {
+                "representation": "ChemBERTa CLS",
+                "mean_score": float(np.mean(chemberta_scores)),
+                "std_score": float(np.std(chemberta_scores)),
+                "cv_scores": chemberta_scores.tolist(),
+            }
+        )
     except ImportError as exc:
         logger.warning("Skipping ChemBERTa: %s", exc)
-        results.append({
-            "representation": "ChemBERTa CLS",
-            "mean_score": float("nan"),
-            "std_score": float("nan"),
-            "cv_scores": [],
-        })
+        results.append(
+            {
+                "representation": "ChemBERTa CLS",
+                "mean_score": float("nan"),
+                "std_score": float("nan"),
+                "cv_scores": [],
+            }
+        )
 
     df = pd.DataFrame(results).sort_values("mean_score", ascending=False).reset_index(drop=True)
     return df
@@ -662,6 +674,7 @@ def compare_representations(
 # ---------------------------------------------------------------------------
 # Internal utility: Morgan / ECFP fingerprints via RDKit
 # ---------------------------------------------------------------------------
+
 
 def _compute_morgan_fp(
     smiles_list: List[str],

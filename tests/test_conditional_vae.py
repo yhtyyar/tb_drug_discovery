@@ -133,10 +133,7 @@ class TestRewardFunction:
 
     def test_weights_sum_to_one(self) -> None:
         cfg = RewardConfig()
-        total = (
-            cfg.activity_weight + cfg.admet_weight
-            + cfg.diversity_weight + cfg.novelty_weight
-        )
+        total = cfg.activity_weight + cfg.admet_weight + cfg.diversity_weight + cfg.novelty_weight
         assert abs(total - 1.0) < 1e-6
 
 

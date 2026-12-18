@@ -1,9 +1,9 @@
 """Diffusion Models for Molecular Generation.
 
-This module implements diffusion-based generative models for 
+This module implements diffusion-based generative models for
 de novo molecular design, including:
 - DDPM: Denoising Diffusion Probabilistic Models
-- DDIM: Denoising Diffusion Implicit Models  
+- DDIM: Denoising Diffusion Implicit Models
 - EDM: Equivariant Diffusion Models for 3D molecules
 
 Example:
@@ -18,7 +18,7 @@ from .sampler import DDPMSampler, DDIMSampler
 
 __all__ = [
     "NoiseScheduler",
-    "CosineScheduler", 
+    "CosineScheduler",
     "LinearScheduler",
     "MolecularDiffusion",
     "DiffusionConfig",

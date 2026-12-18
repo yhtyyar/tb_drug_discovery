@@ -124,17 +124,17 @@ class DrugRepurposingEngine:
                 results.append((eid, ent.name, sim))
         return results[:top_k]
 
-    def candidates_to_dataframe(
-        self, candidates: list[RepurposingCandidate]
-    ) -> pd.DataFrame:
-        return pd.DataFrame([
-            {
-                "molecule_id": c.molecule_id,
-                "molecule_name": c.molecule_name,
-                "target_id": c.target_id,
-                "target_name": c.target_name,
-                "relation": c.relation,
-                "score": c.score,
-            }
-            for c in candidates
-        ])
+    def candidates_to_dataframe(self, candidates: list[RepurposingCandidate]) -> pd.DataFrame:
+        return pd.DataFrame(
+            [
+                {
+                    "molecule_id": c.molecule_id,
+                    "molecule_name": c.molecule_name,
+                    "target_id": c.target_id,
+                    "target_name": c.target_name,
+                    "relation": c.relation,
+                    "score": c.score,
+                }
+                for c in candidates
+            ]
+        )

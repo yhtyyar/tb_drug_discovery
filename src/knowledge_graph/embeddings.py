@@ -134,7 +134,9 @@ class TransEEmbedding:
         self.is_fitted = True
         logger.info(
             "TransE fitted: %d entities, %d relations, dim=%d",
-            n_e, n_r, cfg.dim,
+            n_e,
+            n_r,
+            cfg.dim,
         )
         return self
 
@@ -250,7 +252,9 @@ class RotatEEmbedding:
         self.relation_phase = rng.uniform(-np.pi, np.pi, (n_r, d)).astype(np.float32)
 
         h_idx = np.array([self._entity_idx[h] for h, _, _ in triples if h in self._entity_idx])
-        r_idx_arr = np.array([self._relation_idx[r] for _, r, _ in triples if r in self._relation_idx])
+        r_idx_arr = np.array(
+            [self._relation_idx[r] for _, r, _ in triples if r in self._relation_idx]
+        )
         t_idx = np.array([self._entity_idx[t] for _, _, t in triples if t in self._entity_idx])
 
         if len(h_idx) == 0:
@@ -275,14 +279,14 @@ class RotatEEmbedding:
 
                 diff_re = rot_re - t_re
                 diff_im = rot_im - t_im
-                pos_dist = np.sqrt((diff_re ** 2 + diff_im ** 2).sum(axis=1) + 1e-8)
+                pos_dist = np.sqrt((diff_re**2 + diff_im**2).sum(axis=1) + 1e-8)
 
                 neg_ent = rng.integers(0, n_e, len(idx))
                 t_neg_re = self.entity_re[neg_ent]
                 t_neg_im = self.entity_im[neg_ent]
                 diff_neg_re = rot_re - t_neg_re
                 diff_neg_im = rot_im - t_neg_im
-                neg_dist = np.sqrt((diff_neg_re ** 2 + diff_neg_im ** 2).sum(axis=1) + 1e-8)
+                neg_dist = np.sqrt((diff_neg_re**2 + diff_neg_im**2).sum(axis=1) + 1e-8)
 
                 mask = (pos_dist - neg_dist + cfg.margin > 0).astype(np.float32)
                 lr = cfg.learning_rate

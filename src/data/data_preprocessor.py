@@ -100,7 +100,8 @@ class DataPreprocessor:
         val_relative = val_size / (1.0 - test_size)
         strat_inner = y_temp if stratify else None
         X_train, X_val, y_train, y_val = train_test_split(
-            X_temp, y_temp,
+            X_temp,
+            y_temp,
             test_size=val_relative,
             random_state=self.random_seed,
             stratify=strat_inner,
@@ -294,9 +295,7 @@ class DataPreprocessor:
         if not (0 < test_size < 1) or not (0 < val_size < 1):
             raise ValueError("test_size and val_size must be in (0, 1)")
         if test_size + val_size >= 1.0:
-            raise ValueError(
-                f"test_size ({test_size}) + val_size ({val_size}) must be < 1.0"
-            )
+            raise ValueError(f"test_size ({test_size}) + val_size ({val_size}) must be < 1.0")
 
     @staticmethod
     def _check_no_nan(X: np.ndarray, context: str) -> None:

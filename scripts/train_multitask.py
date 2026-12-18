@@ -73,12 +73,17 @@ def main() -> None:
 
     # -------------------------------------------------------- Scaffold split
     train_ds, val_ds, test_ds = dataset.train_val_test_split(
-        frac_train=0.70, frac_val=0.10, frac_test=0.20,
-        scaffold_split=True, seed=args.seed,
+        frac_train=0.70,
+        frac_val=0.10,
+        frac_test=0.20,
+        scaffold_split=True,
+        seed=args.seed,
     )
     logger.info(
         "Split: train=%d  val=%d  test=%d",
-        len(train_ds), len(val_ds), len(test_ds),
+        len(train_ds),
+        len(val_ds),
+        len(test_ds),
     )
 
     # --------------------------------------------------- Descriptor computation
@@ -136,8 +141,10 @@ def main() -> None:
     model = MultiTaskQSAR(targets=args.targets, config=config)
     logger.info("Training model…")
     model.fit(
-        X_train, train_ds.y_dict,
-        X_val=X_val, y_val_dict=val_ds.y_dict,
+        X_train,
+        train_ds.y_dict,
+        X_val=X_val,
+        y_val_dict=val_ds.y_dict,
     )
 
     # ---------------------------------------------------------- Evaluation

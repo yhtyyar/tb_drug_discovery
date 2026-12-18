@@ -22,6 +22,7 @@ try:
     from rdkit import Chem
     from rdkit.Chem import AllChem
     from rdkit.Chem.MolStandardize import rdMolStandardize
+
     RDKIT_AVAILABLE = True
 except ImportError:
     RDKIT_AVAILABLE = False
@@ -191,7 +192,9 @@ class MoleculeStandardizer:
 
         removed = len(smiles_list) - len(unique_smiles)
         if removed:
-            logger.info(f"Deduplication: removed {removed} duplicates "
-                        f"({len(unique_smiles)} unique from {len(smiles_list)})")
+            logger.info(
+                f"Deduplication: removed {removed} duplicates "
+                f"({len(unique_smiles)} unique from {len(smiles_list)})"
+            )
 
         return unique_smiles, kept_indices

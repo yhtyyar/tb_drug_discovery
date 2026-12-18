@@ -34,6 +34,7 @@ try:
         create_uncertainty_estimator,
         evaluate_uncertainty_quality,
     )
+
     _HAS_UNCERTAINTY = True
 except ImportError:
     _HAS_UNCERTAINTY = False

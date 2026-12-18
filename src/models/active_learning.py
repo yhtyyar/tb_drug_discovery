@@ -49,6 +49,7 @@ logger = logging.getLogger(__name__)
 # Acquisition function interface
 # ---------------------------------------------------------------------------
 
+
 class AcquisitionFunction(ABC):
     """Abstract base class for all acquisition functions.
 
@@ -79,17 +80,14 @@ class AcquisitionFunction(ABC):
         """
 
     def __repr__(self) -> str:  # pragma: no cover
-        params = ", ".join(
-            f"{k}={v!r}"
-            for k, v in self.__dict__.items()
-            if not k.startswith("_")
-        )
+        params = ", ".join(f"{k}={v!r}" for k, v in self.__dict__.items() if not k.startswith("_"))
         return f"{self.__class__.__name__}({params})"
 
 
 # ---------------------------------------------------------------------------
 # Concrete acquisition functions
 # ---------------------------------------------------------------------------
+
 
 class UCB(AcquisitionFunction):
     """Upper Confidence Bound acquisition function.
@@ -261,6 +259,7 @@ class MaxEntropy(AcquisitionFunction):
 # Active Learner
 # ---------------------------------------------------------------------------
 
+
 class ActiveLearner:
     """Orchestrates the active learning loop for compound prioritisation.
 
@@ -325,17 +324,13 @@ class ActiveLearner:
         self.acquisition_fn = acquisition_fn
 
         self.X_pool: List = list(X_pool)
-        self.y_pool: Optional[np.ndarray] = (
-            np.asarray(y_pool) if y_pool is not None else None
-        )
+        self.y_pool: Optional[np.ndarray] = np.asarray(y_pool) if y_pool is not None else None
         self.X_train: List = list(X_train) if X_train is not None else []
         self.y_train: List = list(y_train) if y_train is not None else []
 
         # Fit model if initial training data provided
         if self.X_train and self.y_train:
-            logger.info(
-                "Fitting initial model on %d labelled samples", len(self.X_train)
-            )
+            logger.info("Fitting initial model on %d labelled samples", len(self.X_train))
             self._fit_model()
 
     # ------------------------------------------------------------------
@@ -512,6 +507,7 @@ class ActiveLearner:
 # Internal utility functions
 # ---------------------------------------------------------------------------
 
+
 def _get_estimator(model):
     """Unwrap the final estimator from a sklearn Pipeline or return as-is."""
     if hasattr(model, "named_steps"):
@@ -540,9 +536,7 @@ def _to_array(model, X_pool):
     return np.asarray(X_pool)
 
 
-def _ensemble_mean_std(
-    model, X_pool: Union[np.ndarray, Sequence]
-) -> Tuple[np.ndarray, np.ndarray]:
+def _ensemble_mean_std(model, X_pool: Union[np.ndarray, Sequence]) -> Tuple[np.ndarray, np.ndarray]:
     """Compute per-compound mean and std across a Random Forest's trees.
 
     For classifiers, returns (mean_proba_class1, std_proba_class1).

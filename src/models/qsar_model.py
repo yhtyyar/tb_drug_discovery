@@ -23,7 +23,9 @@ def _git_commit_hash() -> str:
     try:
         result = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"],
-            capture_output=True, text=True, timeout=5,
+            capture_output=True,
+            text=True,
+            timeout=5,
         )
         return result.stdout.strip() if result.returncode == 0 else "unknown"
     except Exception:
@@ -37,15 +39,15 @@ def _array_hash(X: np.ndarray) -> str:
 
 class QSARModel:
     """QSAR model for TB drug activity prediction.
-    
+
     Implements both regression (pIC50 prediction) and classification
     (active/inactive) using Random Forest algorithm.
-    
+
     Attributes:
         model: Trained Random Forest model.
         task: Either 'regression' or 'classification'.
         is_fitted: Whether model has been trained.
-        
+
     Example:
         >>> model = QSARModel(task='regression')
         >>> model.fit(X_train, y_train)
@@ -53,7 +55,7 @@ class QSARModel:
         >>> metrics = model.evaluate(X_test, y_test)
         >>> print(f"R² = {metrics['r2']:.3f}")
     """
-    
+
     def __init__(
         self,
         task: str = "regression",
@@ -66,7 +68,7 @@ class QSARModel:
         **kwargs: Any,
     ) -> None:
         """Initialize QSAR model.
-        
+
         Args:
             task: 'regression' for pIC50 prediction, 'classification' for active/inactive.
             n_estimators: Number of trees in the forest.
@@ -81,7 +83,7 @@ class QSARModel:
         self.random_seed = random_seed
         self.n_jobs = n_jobs
         self.is_fitted = False
-        
+
         # Model parameters
         self.params = {
             "n_estimators": n_estimators,
@@ -92,7 +94,7 @@ class QSARModel:
             "n_jobs": n_jobs,
             **kwargs,
         }
-        
+
         # Initialize model
         if task == "regression":
             self.model = RandomForestRegressor(**self.params)
@@ -100,13 +102,13 @@ class QSARModel:
             self.model = RandomForestClassifier(**self.params)
         else:
             raise ValueError(f"Unknown task: {task}. Use 'regression' or 'classification'.")
-        
+
         # Storage for training history
         self.feature_names: Optional[List[str]] = None
         self.training_metrics: Dict[str, float] = {}
-        
+
         logger.info(f"Initialized {task} QSAR model with {n_estimators} trees")
-    
+
     def fit(
         self,
         X: np.ndarray,
@@ -114,26 +116,27 @@ class QSARModel:
         feature_names: Optional[List[str]] = None,
     ) -> "QSARModel":
         """Train the QSAR model.
-        
+
         Args:
             X: Feature matrix of shape (n_samples, n_features).
             y: Target values of shape (n_samples,).
             feature_names: Optional list of feature names for interpretation.
-            
+
         Returns:
             Self for method chaining.
         """
         logger.info(f"Training {self.task} model on {X.shape[0]} samples...")
-        
+
         self.model.fit(X, y)
         self.is_fitted = True
         self.feature_names = feature_names
-        
+
         # Calculate training metrics
         y_pred = self.model.predict(X)
-        
+
         if self.task == "regression":
             from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error
+
             self.training_metrics = {
                 "r2_train": float(r2_score(y, y_pred)),
                 "rmse_train": float(np.sqrt(mean_squared_error(y, y_pred))),
@@ -141,64 +144,65 @@ class QSARModel:
             }
         else:
             from sklearn.metrics import accuracy_score, roc_auc_score
+
             self.training_metrics = {
                 "accuracy_train": float(accuracy_score(y, y_pred)),
                 "roc_auc_train": float(roc_auc_score(y, self.model.predict_proba(X)[:, 1])),
             }
-        
+
         logger.info(f"Training complete. Metrics: {self.training_metrics}")
         return self
-    
+
     def predict(self, X: np.ndarray) -> np.ndarray:
         """Make predictions on new data.
-        
+
         Args:
             X: Feature matrix of shape (n_samples, n_features).
-            
+
         Returns:
             Predictions of shape (n_samples,).
         """
         if not self.is_fitted:
             raise ValueError("Model not fitted. Call fit() first.")
-        
+
         return self.model.predict(X)
-    
+
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
         """Predict class probabilities (classification only).
-        
+
         Args:
             X: Feature matrix.
-            
+
         Returns:
             Probability matrix of shape (n_samples, n_classes).
         """
         if self.task != "classification":
             raise ValueError("predict_proba only available for classification.")
-        
+
         if not self.is_fitted:
             raise ValueError("Model not fitted. Call fit() first.")
-        
+
         return self.model.predict_proba(X)
-    
+
     def evaluate(
         self,
         X: np.ndarray,
         y: np.ndarray,
     ) -> Dict[str, float]:
         """Evaluate model on test data.
-        
+
         Args:
             X: Feature matrix.
             y: True target values.
-            
+
         Returns:
             Dictionary of evaluation metrics.
         """
         if not self.is_fitted:
             raise ValueError("Model not fitted. Call fit() first.")
-        
+
         y_pred = self.predict(X)
-        
+
         if self.task == "regression":
             from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error
 
@@ -211,8 +215,13 @@ class QSARModel:
 
         else:  # classification
             from sklearn.metrics import (
-                accuracy_score, average_precision_score, roc_auc_score,
-                precision_score, recall_score, f1_score, confusion_matrix,
+                accuracy_score,
+                average_precision_score,
+                roc_auc_score,
+                precision_score,
+                recall_score,
+                f1_score,
+                confusion_matrix,
             )
 
             y_proba = self.predict_proba(X)[:, 1]
@@ -231,10 +240,10 @@ class QSARModel:
             cm = confusion_matrix(y, y_pred)
             metrics["tn"], metrics["fp"] = int(cm[0, 0]), int(cm[0, 1])
             metrics["fn"], metrics["tp"] = int(cm[1, 0]), int(cm[1, 1])
-        
+
         logger.info(f"Evaluation metrics: {metrics}")
         return metrics
-    
+
     def cross_validate(
         self,
         X: np.ndarray,
@@ -242,32 +251,34 @@ class QSARModel:
         n_folds: int = 5,
     ) -> Dict[str, float]:
         """Perform k-fold cross-validation.
-        
+
         Args:
             X: Feature matrix.
             y: Target values.
             n_folds: Number of folds.
-            
+
         Returns:
             Dictionary with CV metrics (mean and std).
         """
         logger.info(f"Running {n_folds}-fold cross-validation...")
-        
+
         if self.task == "regression":
             scoring = ["r2", "neg_root_mean_squared_error", "neg_mean_absolute_error"]
         else:
             scoring = ["accuracy", "roc_auc", "precision", "recall", "f1"]
-        
+
         from sklearn.model_selection import cross_validate as sklearn_cv
-        
+
         cv_results = sklearn_cv(
-            self.model, X, y,
+            self.model,
+            X,
+            y,
             cv=n_folds,
             scoring=scoring,
             return_train_score=False,
             n_jobs=self.n_jobs,
         )
-        
+
         metrics = {}
         for score_name in scoring:
             key = f"test_{score_name}"
@@ -277,42 +288,44 @@ class QSARModel:
                 if score_name.startswith("neg_"):
                     values = -values
                     score_name = score_name[4:]  # Remove 'neg_'
-                
+
                 metrics[f"{score_name}_mean"] = float(np.mean(values))
                 metrics[f"{score_name}_std"] = float(np.std(values))
-        
+
         logger.info(f"Cross-validation complete: {metrics}")
         return metrics
-    
+
     def get_feature_importance(
         self,
         top_n: Optional[int] = None,
     ) -> pd.DataFrame:
         """Get feature importance from trained model.
-        
+
         Args:
             top_n: Return only top N features (None = all).
-            
+
         Returns:
             DataFrame with feature names and importance scores.
         """
         if not self.is_fitted:
             raise ValueError("Model not fitted. Call fit() first.")
-        
+
         importance = self.model.feature_importances_
-        
+
         if self.feature_names is not None:
             names = self.feature_names
         else:
             names = [f"feature_{i}" for i in range(len(importance))]
-        
-        df = pd.DataFrame({
-            "feature": names,
-            "importance": importance,
-        })
-        
+
+        df = pd.DataFrame(
+            {
+                "feature": names,
+                "importance": importance,
+            }
+        )
+
         df = df.sort_values("importance", ascending=False).reset_index(drop=True)
-        
+
         if top_n is not None:
             df = df.head(top_n)
 
@@ -407,6 +420,7 @@ class QSARModel:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
 
         from datetime import datetime, timezone
+
         state = {
             "model": self.model,
             "task": self.task,
@@ -423,11 +437,8 @@ class QSARModel:
         }
 
         joblib.dump(state, path, compress=3)
-        logger.info(
-            f"Model saved to {path} "
-            f"(sklearn={sklearn_version}, git={state['git_commit']})"
-        )
-    
+        logger.info(f"Model saved to {path} (sklearn={sklearn_version}, git={state['git_commit']})")
+
     @classmethod
     def load(cls, path: str) -> "QSARModel":
         """Load trained model from file.
@@ -464,39 +475,38 @@ class QSARModel:
         instance.n_training_samples = state.get("n_training_samples")
 
         logger.info(
-            f"Model loaded from {path} "
-            f"(git={instance.git_commit}, saved={instance.saved_at})"
+            f"Model loaded from {path} (git={instance.git_commit}, saved={instance.saved_at})"
         )
         return instance
-    
+
     def save_metrics(self, path: str, metrics: Dict[str, float]) -> None:
         """Save evaluation metrics to JSON file.
-        
+
         Args:
             path: Path to save JSON file.
             metrics: Dictionary of metrics.
         """
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        
+
         with open(path, "w") as f:
             json.dump(metrics, f, indent=2)
-        
+
         logger.info(f"Metrics saved to {path}")
-    
+
     def get_params(self) -> Dict[str, Any]:
         """Get model parameters.
-        
+
         Returns:
             Dictionary of model parameters.
         """
         return self.params.copy()
-    
+
     def set_params(self, **params: Any) -> "QSARModel":
         """Set model parameters.
-        
+
         Args:
             **params: Parameters to set.
-            
+
         Returns:
             Self for method chaining.
         """
@@ -504,8 +514,10 @@ class QSARModel:
         self.model.set_params(**params)
         self.is_fitted = False  # Model needs retraining
         return self
-    
+
     def __repr__(self) -> str:
         """String representation."""
         status = "fitted" if self.is_fitted else "not fitted"
-        return f"QSARModel(task='{self.task}', n_estimators={self.params['n_estimators']}, {status})"
+        return (
+            f"QSARModel(task='{self.task}', n_estimators={self.params['n_estimators']}, {status})"
+        )

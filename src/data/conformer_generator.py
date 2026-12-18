@@ -153,8 +153,12 @@ def compute_pmi_descriptors(mol: Any, conf_id: int = -1) -> NDArray:
 
 
 PMI_FEATURE_NAMES = [
-    "pmi_npr1", "pmi_npr2", "pmi_asphericity",
-    "pmi_eccentricity", "pmi_inertial_shape_factor", "pmi_spherocity_index",
+    "pmi_npr1",
+    "pmi_npr2",
+    "pmi_asphericity",
+    "pmi_eccentricity",
+    "pmi_inertial_shape_factor",
+    "pmi_spherocity_index",
 ]
 
 
@@ -229,15 +233,15 @@ def compute_e3fp_fingerprint(
         for shell in range(1, n_shells + 1):
             r_max = max_dist * (shell / n_shells) * radius_multiplier
             r_min = max_dist * ((shell - 1) / n_shells) * radius_multiplier
-            atom_indices = [
-                i for i, d in enumerate(dists) if r_min <= d < r_max
-            ]
+            atom_indices = [i for i, d in enumerate(dists) if r_min <= d < r_max]
             if not atom_indices:
                 continue
             # Morgan hash for atoms in this shell
             sub_mol_env = Chem.RWMol(mol)
             env_fp = AllChem.GetMorganFingerprintAsBitVect(
-                mol, radius=2, nBits=n_bits,
+                mol,
+                radius=2,
+                nBits=n_bits,
                 fromAtoms=atom_indices,
             )
             for b in env_fp.GetOnBits():

@@ -147,9 +147,9 @@ class MultiTaskDataset:
 
     def filter_min_targets(self, min_targets: int = 1) -> "MultiTaskDataset":
         """Keep only compounds tested in at least `min_targets` assays."""
-        coverage_arr = np.stack(
-            [~np.isnan(arr) for arr in self.y_dict.values()], axis=1
-        ).sum(axis=1)
+        coverage_arr = np.stack([~np.isnan(arr) for arr in self.y_dict.values()], axis=1).sum(
+            axis=1
+        )
         keep = np.where(coverage_arr >= min_targets)[0].tolist()
         return MultiTaskDataset(
             [self.smiles[i] for i in keep],
@@ -194,9 +194,7 @@ def load_multitask_csv(
     meta_cols = [c for c in df.columns if c not in [smiles_col] + targets]
     meta = df[meta_cols].reset_index(drop=True) if meta_cols else None
 
-    logger.info(
-        "Loaded %d compounds × %d targets from %s", len(smiles_list), len(targets), path
-    )
+    logger.info("Loaded %d compounds × %d targets from %s", len(smiles_list), len(targets), path)
     return MultiTaskDataset(smiles_list, y_dict, meta)
 
 
@@ -237,9 +235,7 @@ def load_multitask_from_dict(
 
     y_dict: dict[str, NDArray] = {}
     for target, mapping in target_maps.items():
-        arr = np.array(
-            [mapping.get(s, np.nan) for s in sorted_smiles], dtype=np.float32
-        )
+        arr = np.array([mapping.get(s, np.nan) for s in sorted_smiles], dtype=np.float32)
         y_dict[target] = arr
 
     logger.info(

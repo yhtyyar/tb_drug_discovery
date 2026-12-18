@@ -25,6 +25,7 @@ class MolecularScore:
         sa_score: Synthetic accessibility 1-10 (lower = better).
         novelty: 1.0 if not in training set, else 0.0.
     """
+
     smiles: str
     activity: float
     qed: float
@@ -47,10 +48,10 @@ class MolecularScore:
         sa_normalized = np.clip(sa_normalized, 0, 1)
 
         return (
-            w_activity * self.activity +
-            w_qed * self.qed +
-            w_sa * sa_normalized +
-            w_novelty * self.novelty
+            w_activity * self.activity
+            + w_qed * self.qed
+            + w_sa * sa_normalized
+            + w_novelty * self.novelty
         )
 
     def to_dict(self) -> dict:
@@ -87,6 +88,7 @@ def calculate_sa_score(mol) -> float:
             sys.path.append(contrib_path)
 
         import sascorer
+
         return sascorer.calculateScore(mol)
     except Exception:
         # Fallback: return neutral score if SA scorer not available
@@ -126,13 +128,15 @@ def score_molecules(
             valid_mols.append(mol)
         elif not skip_invalid:
             # Include with zero scores
-            scores.append(MolecularScore(
-                smiles=smi,
-                activity=0.0,
-                qed=0.0,
-                sa_score=10.0,
-                novelty=0.0,
-            ))
+            scores.append(
+                MolecularScore(
+                    smiles=smi,
+                    activity=0.0,
+                    qed=0.0,
+                    sa_score=10.0,
+                    novelty=0.0,
+                )
+            )
 
     if not valid_mols:
         return scores
@@ -154,13 +158,15 @@ def score_molecules(
         # Novelty
         novelty = 1.0 if smi not in training_smiles else 0.0
 
-        scores.append(MolecularScore(
-            smiles=smi,
-            activity=float(activity),
-            qed=float(qed),
-            sa_score=float(sa),
-            novelty=float(novelty),
-        ))
+        scores.append(
+            MolecularScore(
+                smiles=smi,
+                activity=float(activity),
+                qed=float(qed),
+                sa_score=float(sa),
+                novelty=float(novelty),
+            )
+        )
 
     return scores
 
@@ -189,15 +195,15 @@ def select_pareto_optimal(scores: List[MolecularScore]) -> List[MolecularScore]:
             # s2 dominates s1 if s2 is >= in all objectives and > in at least one
             # (remember: higher activity, qed, novelty = better; lower sa = better)
             if (
-                s2.activity >= s1.activity and
-                s2.qed >= s1.qed and
-                (10 - s2.sa_score) >= (10 - s1.sa_score) and  # inverted SA
-                s2.novelty >= s1.novelty and
-                (
-                    s2.activity > s1.activity or
-                    s2.qed > s1.qed or
-                    s2.sa_score < s1.sa_score or
-                    s2.novelty > s1.novelty
+                s2.activity >= s1.activity
+                and s2.qed >= s1.qed
+                and (10 - s2.sa_score) >= (10 - s1.sa_score)  # inverted SA
+                and s2.novelty >= s1.novelty
+                and (
+                    s2.activity > s1.activity
+                    or s2.qed > s1.qed
+                    or s2.sa_score < s1.sa_score
+                    or s2.novelty > s1.novelty
                 )
             ):
                 dominated = True

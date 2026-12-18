@@ -144,9 +144,7 @@ class QSARCalibrator:
         """Predict class labels using calibrated probabilities."""
         return (self.predict_proba(X)[:, 1] >= threshold).astype(int)
 
-    def _expected_calibration_error(
-        self, X: np.ndarray, y: np.ndarray, n_bins: int = 10
-    ) -> float:
+    def _expected_calibration_error(self, X: np.ndarray, y: np.ndarray, n_bins: int = 10) -> float:
         """Compute Expected Calibration Error (ECE) — lower is better."""
         cal_proba = self.predict_proba(X)[:, 1]
         fraction_of_positives, mean_predicted = calibration_curve(
@@ -154,13 +152,10 @@ class QSARCalibrator:
         )
         bin_sizes = np.histogram(cal_proba, bins=n_bins, range=(0, 1))[0]
         # Weighted absolute difference
-        ece = float(np.sum(np.abs(fraction_of_positives - mean_predicted) * bin_sizes)
-                    / len(y))
+        ece = float(np.sum(np.abs(fraction_of_positives - mean_predicted) * bin_sizes) / len(y))
         return ece
 
-    def calibration_report(
-        self, X: np.ndarray, y: np.ndarray, n_bins: int = 10
-    ) -> dict:
+    def calibration_report(self, X: np.ndarray, y: np.ndarray, n_bins: int = 10) -> dict:
         """Return calibration diagnostics.
 
         Returns:

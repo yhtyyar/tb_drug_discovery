@@ -29,24 +29,44 @@ logger = logging.getLogger(__name__)
 # Format: {target: {"hba": [...], "hbd": [...], "hydrophobic": [...]}}
 TB_POCKET_PHARMACOPHORES: dict[str, dict[str, list]] = {
     "InhA": {
-        "n_hba": 3, "n_hbd": 2, "n_hydrophobic": 5, "n_aromatic": 2,
-        "vol_A3": 420.0, "depth_A": 8.5,
+        "n_hba": 3,
+        "n_hbd": 2,
+        "n_hydrophobic": 5,
+        "n_aromatic": 2,
+        "vol_A3": 420.0,
+        "depth_A": 8.5,
     },
     "KatG": {
-        "n_hba": 4, "n_hbd": 3, "n_hydrophobic": 4, "n_aromatic": 3,
-        "vol_A3": 380.0, "depth_A": 7.2,
+        "n_hba": 4,
+        "n_hbd": 3,
+        "n_hydrophobic": 4,
+        "n_aromatic": 3,
+        "vol_A3": 380.0,
+        "depth_A": 7.2,
     },
     "rpoB": {
-        "n_hba": 5, "n_hbd": 2, "n_hydrophobic": 6, "n_aromatic": 4,
-        "vol_A3": 650.0, "depth_A": 12.0,
+        "n_hba": 5,
+        "n_hbd": 2,
+        "n_hydrophobic": 6,
+        "n_aromatic": 4,
+        "vol_A3": 650.0,
+        "depth_A": 12.0,
     },
     "DprE1": {
-        "n_hba": 3, "n_hbd": 3, "n_hydrophobic": 5, "n_aromatic": 2,
-        "vol_A3": 490.0, "depth_A": 9.1,
+        "n_hba": 3,
+        "n_hbd": 3,
+        "n_hydrophobic": 5,
+        "n_aromatic": 2,
+        "vol_A3": 490.0,
+        "depth_A": 9.1,
     },
     "MmpL3": {
-        "n_hba": 4, "n_hbd": 1, "n_hydrophobic": 7, "n_aromatic": 3,
-        "vol_A3": 820.0, "depth_A": 15.5,
+        "n_hba": 4,
+        "n_hbd": 1,
+        "n_hydrophobic": 7,
+        "n_aromatic": 3,
+        "vol_A3": 820.0,
+        "depth_A": 15.5,
     },
 }
 
@@ -81,13 +101,26 @@ def compute_ligand_pharmacophore(smiles: str) -> dict[str, int | float]:
 
 
 def _zero_pharmacophore() -> dict[str, int | float]:
-    return {k: 0 for k in ["n_hba", "n_hbd", "n_aromatic", "n_rings",
-                             "n_rot_bonds", "mw", "logp", "tpsa", "qed"]}
+    return {
+        k: 0
+        for k in [
+            "n_hba",
+            "n_hbd",
+            "n_aromatic",
+            "n_rings",
+            "n_rot_bonds",
+            "mw",
+            "logp",
+            "tpsa",
+            "qed",
+        ]
+    }
 
 
 def _safe_qed(mol: Any) -> float:
     try:
         from rdkit.Chem import QED
+
         return QED.qed(mol)
     except Exception:
         return 0.0
@@ -124,28 +157,40 @@ def pharmacophoric_overlap_score(
         ratio = lig_val / (pocket_val + 1e-8)
         return float(np.clip(ratio, 0, 2) / 2)
 
-    features = np.array([
-        _complement(lig["n_hba"], pocket.get("n_hba", 3)),
-        _complement(lig["n_hbd"], pocket.get("n_hbd", 2)),
-        _complement(lig["n_aromatic"], pocket.get("n_aromatic", 2)),
-        _complement(lig["n_rot_bonds"], 5),
-        float(np.clip(lig["mw"] / 500, 0, 1)),
-        float(np.clip((lig["logp"] + 2) / 7, 0, 1)),
-        float(np.clip(lig["tpsa"] / 140, 0, 1)),
-        float(lig["qed"]),
-        _complement(lig["n_hba"], pocket.get("n_hbd", 2)),
-        _complement(lig["n_hbd"], pocket.get("n_hba", 3)),
-        float(np.clip(pocket.get("vol_A3", 400) / 1000, 0, 1)),
-        float(np.clip(pocket.get("depth_A", 8) / 20, 0, 1)),
-    ], dtype=np.float32)
+    features = np.array(
+        [
+            _complement(lig["n_hba"], pocket.get("n_hba", 3)),
+            _complement(lig["n_hbd"], pocket.get("n_hbd", 2)),
+            _complement(lig["n_aromatic"], pocket.get("n_aromatic", 2)),
+            _complement(lig["n_rot_bonds"], 5),
+            float(np.clip(lig["mw"] / 500, 0, 1)),
+            float(np.clip((lig["logp"] + 2) / 7, 0, 1)),
+            float(np.clip(lig["tpsa"] / 140, 0, 1)),
+            float(lig["qed"]),
+            _complement(lig["n_hba"], pocket.get("n_hbd", 2)),
+            _complement(lig["n_hbd"], pocket.get("n_hba", 3)),
+            float(np.clip(pocket.get("vol_A3", 400) / 1000, 0, 1)),
+            float(np.clip(pocket.get("depth_A", 8) / 20, 0, 1)),
+        ],
+        dtype=np.float32,
+    )
 
     return features
 
 
 PHARMACOPHORE_FEATURE_NAMES = [
-    "hba_complement", "hbd_complement", "aromatic_complement",
-    "flexibility", "mw_norm", "logp_norm", "tpsa_norm", "qed",
-    "hba_hbd_cross", "hbd_hba_cross", "pocket_vol_norm", "pocket_depth_norm",
+    "hba_complement",
+    "hbd_complement",
+    "aromatic_complement",
+    "flexibility",
+    "mw_norm",
+    "logp_norm",
+    "tpsa_norm",
+    "qed",
+    "hba_hbd_cross",
+    "hbd_hba_cross",
+    "pocket_vol_norm",
+    "pocket_depth_norm",
 ]
 
 
@@ -196,23 +241,33 @@ def run_vina_docking(
 
             cmd = [
                 cfg.vina_binary,
-                "--receptor", receptor_pdbqt,
-                "--ligand", ligand_pdb,
-                "--center_x", str(center_x),
-                "--center_y", str(center_y),
-                "--center_z", str(center_z),
-                "--size_x", str(size_x),
-                "--size_y", str(size_y),
-                "--size_z", str(size_z),
-                "--out", out_pdbqt,
-                "--exhaustiveness", str(cfg.exhaustiveness),
-                "--num_modes", str(cfg.num_modes),
-                "--cpu", str(cfg.cpu),
+                "--receptor",
+                receptor_pdbqt,
+                "--ligand",
+                ligand_pdb,
+                "--center_x",
+                str(center_x),
+                "--center_y",
+                str(center_y),
+                "--center_z",
+                str(center_z),
+                "--size_x",
+                str(size_x),
+                "--size_y",
+                str(size_y),
+                "--size_z",
+                str(size_z),
+                "--out",
+                out_pdbqt,
+                "--exhaustiveness",
+                str(cfg.exhaustiveness),
+                "--num_modes",
+                str(cfg.num_modes),
+                "--cpu",
+                str(cfg.cpu),
             ]
 
-            result = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=120
-            )
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
 
             for line in result.stdout.split("\n"):
                 if line.strip().startswith("1"):
@@ -231,9 +286,7 @@ def run_vina_docking(
 
 @dataclass
 class PLIFConfig:
-    targets: list[str] = field(
-        default_factory=lambda: ["InhA", "KatG", "rpoB", "DprE1", "MmpL3"]
-    )
+    targets: list[str] = field(default_factory=lambda: ["InhA", "KatG", "rpoB", "DprE1", "MmpL3"])
     include_pharmacophore: bool = True
     include_vina: bool = False
     vina_config: VinaConfig | None = None

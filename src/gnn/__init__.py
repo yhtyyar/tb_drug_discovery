@@ -10,7 +10,7 @@ This package provides:
 Classes:
     MolecularGraphFeaturizer: Convert molecules to graphs
     GCNModel: Graph Convolutional Network
-    GATModel: Graph Attention Network  
+    GATModel: Graph Attention Network
     MPNNModel: Message Passing Neural Network
     AttentiveFPModel: Attentive Fingerprint model
     GraphGPS: Graph Transformer architecture
@@ -30,6 +30,7 @@ try:
         LightGraphTransformer,
         create_graph_transformer,
     )
+
     HAS_GRAPH_TRANSFORMER = True
 except ImportError:
     HAS_GRAPH_TRANSFORMER = False
@@ -38,7 +39,7 @@ __all__ = [
     "MolecularGraphFeaturizer",
     "MoleculeDataset",
     "GCNModel",
-    "GATModel", 
+    "GATModel",
     "MPNNModel",
     "AttentiveFPModel",
     "create_model",
@@ -48,8 +49,10 @@ __all__ = [
 ]
 
 if HAS_GRAPH_TRANSFORMER:
-    __all__.extend([
-        "GraphGPS",
-        "LightGraphTransformer",
-        "create_graph_transformer",
-    ])
+    __all__.extend(
+        [
+            "GraphGPS",
+            "LightGraphTransformer",
+            "create_graph_transformer",
+        ]
+    )

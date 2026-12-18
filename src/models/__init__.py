@@ -29,12 +29,13 @@ from .multitask_qsar import (
 
 try:
     from .chemberta import ChemBERTaFeaturizer, ChemBERTaQSAR, compare_representations
+
     _HAS_CHEMBERTA = True
 except ImportError:
     _HAS_CHEMBERTA = False
 from .ensemble import (
     VotingEnsemble,
-    StackingEnsemble, 
+    StackingEnsemble,
     BlendingEnsemble,
     create_ensemble,
     train_best_ensemble,

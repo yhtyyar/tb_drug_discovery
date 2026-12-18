@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 # Custom exception
 # ---------------------------------------------------------------------------
 
+
 class ConfigValidationError(Exception):
     """Raised when configuration fails validation.
 
@@ -56,6 +57,7 @@ class ConfigValidationError(Exception):
 # ---------------------------------------------------------------------------
 # Sub-configs
 # ---------------------------------------------------------------------------
+
 
 class DataConfig(BaseModel):
     """Settings that control raw / processed data locations and ChEMBL fetching.
@@ -93,8 +95,7 @@ class DataConfig(BaseModel):
         v = v.strip().upper()
         if not v.startswith("CHEMBL"):
             raise ValueError(
-                f"chembl_target must start with 'CHEMBL', got {v!r}. "
-                "Example: 'CHEMBL1873'"
+                f"chembl_target must start with 'CHEMBL', got {v!r}. Example: 'CHEMBL1873'"
             )
         return v
 
@@ -247,17 +248,13 @@ class VAEConfig(BaseModel):
     learning_rate: float = Field(default=1e-3, gt=0.0, description="Adam learning rate")
     batch_size: int = Field(default=256, ge=1, description="Training batch size")
     max_epochs: int = Field(default=100, ge=1, description="Maximum training epochs")
-    kl_weight: float = Field(
-        default=1.0, ge=0.0, description="KL divergence loss weight (beta)"
-    )
+    kl_weight: float = Field(default=1.0, ge=0.0, description="KL divergence loss weight (beta)")
     kl_annealing_epochs: int = Field(
         default=10,
         ge=0,
         description="Epochs to linearly ramp KL weight from 0 to kl_weight",
     )
-    max_smiles_len: int = Field(
-        default=120, ge=10, description="Maximum SMILES sequence length"
-    )
+    max_smiles_len: int = Field(default=120, ge=10, description="Maximum SMILES sequence length")
     teacher_forcing_ratio: float = Field(
         default=0.5,
         ge=0.0,
@@ -343,8 +340,7 @@ class PipelineConfig(BaseModel):
             import yaml  # PyYAML
         except ImportError as exc:
             raise ImportError(
-                "PyYAML is required to load config from YAML. "
-                "Install it with: pip install pyyaml"
+                "PyYAML is required to load config from YAML. Install it with: pip install pyyaml"
             ) from exc
 
         path = Path(path)
@@ -386,6 +382,7 @@ class PipelineConfig(BaseModel):
 # ---------------------------------------------------------------------------
 # Validation helper
 # ---------------------------------------------------------------------------
+
 
 def validate_config(config_path: Union[str, Path]) -> PipelineConfig:
     """Load a YAML config file and validate it, raising on ANY violation.
@@ -446,6 +443,7 @@ def validate_config(config_path: Union[str, Path]) -> PipelineConfig:
 # ---------------------------------------------------------------------------
 # Private utilities
 # ---------------------------------------------------------------------------
+
 
 def _extract_violations(exc: Exception) -> List[str]:
     """Extract human-readable violation strings from a pydantic ValidationError."""

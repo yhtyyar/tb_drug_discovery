@@ -35,6 +35,7 @@ logger = logging.getLogger(__name__)
 # Descriptor Transformer
 # ---------------------------------------------------------------------------
 
+
 class DescriptorTransformer(BaseEstimator, TransformerMixin):
     """Sklearn-compatible transformer that converts SMILES to descriptor arrays.
 
@@ -180,6 +181,7 @@ class DescriptorTransformer(BaseEstimator, TransformerMixin):
 # QSAR Pipeline wrapper
 # ---------------------------------------------------------------------------
 
+
 class QSARPipeline:
     """Production QSAR pipeline: descriptors → scaling → model.
 
@@ -309,6 +311,7 @@ class QSARPipeline:
 # Factory function
 # ---------------------------------------------------------------------------
 
+
 def build_pipeline(
     task: Literal["classification", "regression"] = "classification",
     n_estimators: int = 200,
@@ -388,6 +391,7 @@ def build_pipeline(
 # ---------------------------------------------------------------------------
 # Serialisation helpers
 # ---------------------------------------------------------------------------
+
 
 def save_pipeline(pipeline: QSARPipeline, path: Union[str, Path]) -> None:
     """Persist a fitted QSARPipeline to disk using joblib.

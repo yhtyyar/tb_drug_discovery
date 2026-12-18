@@ -23,6 +23,7 @@ pytest.importorskip("sklearn")
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture(scope="module")
 def classification_data():
     """Synthetic imbalanced classification dataset (10:1 ratio)."""
@@ -50,6 +51,7 @@ def fitted_qsar_model(classification_data):
 # ---------------------------------------------------------------------------
 # Basic tests
 # ---------------------------------------------------------------------------
+
 
 class TestQSARCalibratorInit:
     def test_regression_model_raises(self):

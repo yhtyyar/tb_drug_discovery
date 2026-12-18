@@ -53,6 +53,7 @@ def pytest_addoption(parser):
 # Synthetic dataset (fixed seed → deterministic)
 # ---------------------------------------------------------------------------
 
+
 def make_regression_dataset(n=300, n_features=50, seed=42):
     rng = np.random.RandomState(seed)
     X = rng.randn(n, n_features)
@@ -71,12 +72,14 @@ def make_classification_dataset(n=300, n_features=50, seed=42):
 # Regression model baselines
 # ---------------------------------------------------------------------------
 
+
 class TestQSARRegressionBaseline:
     """QSAR regression must maintain R² and RMSE within tolerance."""
 
     @pytest.fixture(scope="class")
     def trained_model(self):
         from models.qsar_model import QSARModel
+
         X, y = make_regression_dataset()
         split = int(0.8 * len(X))
         X_train, X_test = X[:split], X[split:]
@@ -122,6 +125,7 @@ class TestQSARClassificationBaseline:
     @pytest.fixture(scope="class")
     def trained_model(self):
         from models.qsar_model import QSARModel
+
         X, y = make_classification_dataset()
         split = int(0.8 * len(X))
         X_train, X_test = X[:split], X[split:]
@@ -150,6 +154,7 @@ class TestQSARClassificationBaseline:
 # ---------------------------------------------------------------------------
 # Cross-validation stability
 # ---------------------------------------------------------------------------
+
 
 class TestCVStability:
     """CV std must remain low — high variance signals overfitting or data issues."""

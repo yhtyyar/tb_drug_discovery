@@ -76,15 +76,23 @@ class TestAdmetScore:
     def test_better_compound_higher_score(self) -> None:
         r_good = ADMETResult(
             smiles=ASPIRIN,
-            qed=0.9, herg_inhibition=0.1, ames_mutagenicity=0.1,
-            hepatotoxicity=0.1, oral_bioavailability=0.9,
-            solubility_log_s=-2.0, bbb_penetration=0.8,
+            qed=0.9,
+            herg_inhibition=0.1,
+            ames_mutagenicity=0.1,
+            hepatotoxicity=0.1,
+            oral_bioavailability=0.9,
+            solubility_log_s=-2.0,
+            bbb_penetration=0.8,
         )
         r_bad = ADMETResult(
             smiles=ASPIRIN,
-            qed=0.3, herg_inhibition=0.9, ames_mutagenicity=0.9,
-            hepatotoxicity=0.9, oral_bioavailability=0.1,
-            solubility_log_s=-8.0, bbb_penetration=0.1,
+            qed=0.3,
+            herg_inhibition=0.9,
+            ames_mutagenicity=0.9,
+            hepatotoxicity=0.9,
+            oral_bioavailability=0.1,
+            solubility_log_s=-8.0,
+            bbb_penetration=0.1,
         )
         assert admet_score(r_good) > admet_score(r_bad)
 
@@ -115,10 +123,16 @@ class TestADMETPredictor:
     def test_all_probabilities_in_range(self, predictor: ADMETPredictor) -> None:
         r = predictor.predict(ASPIRIN)
         for field in [
-            r.herg_inhibition, r.ames_mutagenicity, r.hepatotoxicity,
-            r.caco2_permeability, r.oral_bioavailability,
-            r.cyp1a2_inhibition, r.cyp2c9_inhibition,
-            r.cyp2c19_inhibition, r.cyp2d6_inhibition, r.cyp3a4_inhibition,
+            r.herg_inhibition,
+            r.ames_mutagenicity,
+            r.hepatotoxicity,
+            r.caco2_permeability,
+            r.oral_bioavailability,
+            r.cyp1a2_inhibition,
+            r.cyp2c9_inhibition,
+            r.cyp2c19_inhibition,
+            r.cyp2d6_inhibition,
+            r.cyp3a4_inhibition,
         ]:
             assert 0.0 <= field <= 1.0, f"Out of range: {field}"
 
@@ -158,7 +172,9 @@ class TestADMETFilter:
     @pytest.fixture()
     def admet_filter(self) -> ADMETFilter:
         t = ADMETThresholds(
-            max_herg=0.7, max_ames=0.7, max_hepatotox=0.7,
+            max_herg=0.7,
+            max_ames=0.7,
+            max_hepatotox=0.7,
             min_solubility_log_s=-7.0,
         )
         return ADMETFilter(thresholds=t)

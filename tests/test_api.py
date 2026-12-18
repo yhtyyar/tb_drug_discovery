@@ -38,6 +38,7 @@ client = TestClient(app)
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_mock_model(task: str = "regression"):
     """Return a MagicMock that behaves like a fitted QSARModel."""
     model = MagicMock()
@@ -57,6 +58,7 @@ def _make_mock_model(task: str = "regression"):
 # ---------------------------------------------------------------------------
 # /health
 # ---------------------------------------------------------------------------
+
 
 class TestHealth:
     def test_health_returns_ok(self):
@@ -83,6 +85,7 @@ class TestHealth:
 # ---------------------------------------------------------------------------
 # /model/info
 # ---------------------------------------------------------------------------
+
 
 class TestModelInfo:
     def test_model_info_503_when_no_model(self):
@@ -178,6 +181,7 @@ class TestPredictActivity:
 # /predict/batch
 # ---------------------------------------------------------------------------
 
+
 class TestBatchScreening:
     def _post(self, smiles_list, model=None, **kwargs):
         if model is None:
@@ -216,6 +220,7 @@ class TestBatchScreening:
 # /metrics (Prometheus)
 # ---------------------------------------------------------------------------
 
+
 class TestPrometheusMetrics:
     def test_metrics_endpoint_exists(self):
         resp = client.get("/metrics")
@@ -235,6 +240,7 @@ class TestPrometheusMetrics:
 # ---------------------------------------------------------------------------
 # Schema validation
 # ---------------------------------------------------------------------------
+
 
 class TestSchemaValidation:
     def test_smiles_whitespace_stripped(self):

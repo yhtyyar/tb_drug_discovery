@@ -182,9 +182,7 @@ class TestMultiTaskQSAR:
 class TestMultiTaskQSARSklearn:
     def test_sklearn_api(self) -> None:
         cfg = MultiTaskConfig(hidden_dims=[16, 8], epochs=2, batch_size=32, dropout=0.0)
-        wrapper = MultiTaskQSARSklearn(
-            targets=["InhA"], primary_target="InhA", config=cfg
-        )
+        wrapper = MultiTaskQSARSklearn(targets=["InhA"], primary_target="InhA", config=cfg)
         X = np.random.rand(40, 64).astype(np.float32)
         y = np.random.randint(0, 2, 40).astype(np.float32) * 7.0  # pIC50-like
         wrapper.fit(X, y)

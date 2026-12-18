@@ -24,6 +24,7 @@ try:
     from rdkit import Chem, DataStructs
     from rdkit.Chem import Descriptors, QED, AllChem
     from rdkit.Chem.Scaffolds import MurckoScaffold
+
     RDKIT_AVAILABLE = True
 except ImportError:
     RDKIT_AVAILABLE = False
@@ -32,14 +33,17 @@ try:
     from rdkit.Chem import RDConfig
     import sys
     import os
+
     sys.path.append(os.path.join(RDConfig.RDContribDir, "SA_Score"))
     import sascorer
+
     SA_AVAILABLE = True
 except Exception:
     SA_AVAILABLE = False
 
 try:
     from rdkit.Chem.FilterCatalog import FilterCatalog, FilterCatalogParams
+
     _pains_params = FilterCatalogParams()
     _pains_params.AddCatalog(FilterCatalogParams.FilterCatalogs.PAINS)
     _PAINS_CATALOG = FilterCatalog(_pains_params)

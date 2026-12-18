@@ -16,7 +16,7 @@ from src.docking.vina_docker import VinaDocker, DockingResult, run_docking_pipel
 
 __all__ = [
     "VinaDocker",
-    "DockingResult", 
+    "DockingResult",
     "ProteinPreparator",
     "prepare_tb_target",
     "TB_TARGETS",
