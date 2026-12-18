@@ -219,7 +219,7 @@ class MultiTaskQSAR:
         y_dict: dict[str, NDArray],
         X_val: NDArray | None = None,
         y_val_dict: dict[str, NDArray] | None = None,
-    ) -> "MultiTaskQSAR":
+    ) -> MultiTaskQSAR:
         """Train shared encoder + per-target heads with masked BCE loss.
 
         Parameters
@@ -233,7 +233,7 @@ class MultiTaskQSAR:
         cfg = self.config
 
         # Build encoder layers
-        dims = [self._n_features] + cfg.hidden_dims
+        dims = [self._n_features, *cfg.hidden_dims]
         self._encoder = [
             _LinearLayer(dims[i], dims[i + 1], seed=cfg.random_seed + i)
             for i in range(len(dims) - 1)
@@ -450,7 +450,7 @@ class MultiTaskQSAR:
         logger.info("MultiTaskQSAR saved → %s", path)
 
     @classmethod
-    def load(cls, path: str) -> "MultiTaskQSAR":
+    def load(cls, path: str) -> MultiTaskQSAR:
         import joblib
 
         model = joblib.load(path)
@@ -539,7 +539,7 @@ class MultiTaskQSARSklearn:
         self.config = config or MultiTaskConfig()
         self._model = MultiTaskQSAR(targets=self.targets, config=self.config)
 
-    def fit(self, X: NDArray, y: NDArray) -> "MultiTaskQSARSklearn":
+    def fit(self, X: NDArray, y: NDArray) -> MultiTaskQSARSklearn:
         y_dict = {self.primary_target: y}
         self._model.fit(X, y_dict)
         return self
@@ -559,7 +559,7 @@ class MultiTaskQSARSklearn:
             "config": self.config,
         }
 
-    def set_params(self, **params: Any) -> "MultiTaskQSARSklearn":
+    def set_params(self, **params: Any) -> MultiTaskQSARSklearn:
         for k, v in params.items():
             setattr(self, k, v)
         self._model = MultiTaskQSAR(targets=self.targets, config=self.config)

@@ -17,7 +17,7 @@ Example:
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 import numpy as np
 from loguru import logger
@@ -31,7 +31,7 @@ except ImportError:
     HAS_RDKIT = False
 
 from .client import AlphaFoldClient, PredictionResult
-from .structure_analysis import StructureAnalyzer, BindingSite
+from .structure_analysis import BindingSite, StructureAnalyzer
 
 
 @dataclass
@@ -54,7 +54,7 @@ class LigandInteraction:
     distance: float
     strength: float = 0.5
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "type": self.interaction_type,
             "ligand_atom": self.ligand_atom,
@@ -79,13 +79,13 @@ class ComplexAnalysis:
     """
 
     ligand_smiles: str
-    binding_site: Optional[BindingSite]
-    interactions: List[LigandInteraction]
+    binding_site: BindingSite | None
+    interactions: list[LigandInteraction]
     binding_energy_estimate: float = 0.0
     ligand_efficiency: float = 0.0
-    contact_residues: List[str] = field(default_factory=list)
+    contact_residues: list[str] = field(default_factory=list)
 
-    def get_interaction_summary(self) -> Dict[str, int]:
+    def get_interaction_summary(self) -> dict[str, int]:
         """Count interactions by type."""
         summary = {}
         for interaction in self.interactions:
@@ -93,7 +93,7 @@ class ComplexAnalysis:
             summary[int_type] = summary.get(int_type, 0) + 1
         return summary
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "ligand_smiles": self.ligand_smiles,
             "binding_site": self.binding_site.to_dict() if self.binding_site else None,
@@ -123,7 +123,7 @@ class ComplexPredictor:
         ... )
     """
 
-    def __init__(self, client: Optional[AlphaFoldClient] = None):
+    def __init__(self, client: AlphaFoldClient | None = None):
         self.client = client or AlphaFoldClient()
 
         # Interaction distance cutoffs
@@ -161,7 +161,7 @@ class ComplexPredictor:
         protein_sequence: str,
         ligand_smiles: str,
         name: str = "complex",
-    ) -> Tuple[PredictionResult, ComplexAnalysis]:
+    ) -> tuple[PredictionResult, ComplexAnalysis]:
         """Predict complex and perform full analysis.
 
         Args:
@@ -226,7 +226,7 @@ class ComplexPredictor:
         self,
         pdb_string: str,
         ligand_smiles: str,
-    ) -> List[LigandInteraction]:
+    ) -> list[LigandInteraction]:
         """Identify protein-ligand interactions from structure."""
         interactions = []
 
@@ -248,7 +248,7 @@ class ComplexPredictor:
     def _parse_complex_atoms(
         self,
         pdb_string: str,
-    ) -> Tuple[List[Dict], List[Dict]]:
+    ) -> tuple[list[dict], list[dict]]:
         """Parse atoms from PDB string, separating ligand and protein."""
         ligand_atoms = []
         protein_atoms = []
@@ -311,9 +311,9 @@ class ComplexPredictor:
 
     def _check_interaction(
         self,
-        ligand_atom: Dict,
-        protein_atom: Dict,
-    ) -> Optional[LigandInteraction]:
+        ligand_atom: dict,
+        protein_atom: dict,
+    ) -> LigandInteraction | None:
         """Check if two atoms form an interaction."""
         distance = np.linalg.norm(ligand_atom["coords"] - protein_atom["coords"])
 
@@ -367,7 +367,7 @@ class ComplexPredictor:
         """Check if elements can form hydrophobic contact."""
         return elem1 == "C" and elem2 == "C"
 
-    def _is_salt_bridge(self, atom1: Dict, atom2: Dict) -> bool:
+    def _is_salt_bridge(self, atom1: dict, atom2: dict) -> bool:
         """Check if atoms can form salt bridge."""
         charged_groups = {
             "positive": ["NZ", "NH1", "NH2", "NE"],  # Lys, Arg
@@ -399,7 +399,7 @@ class ComplexPredictor:
             return 0.5
         return 0.3
 
-    def _get_contact_residues(self, pdb_string: str, cutoff: float = 4.0) -> List[str]:
+    def _get_contact_residues(self, pdb_string: str, cutoff: float = 4.0) -> list[str]:
         """Get protein residues in contact with ligand."""
         ligand_atoms, protein_atoms = self._parse_complex_atoms(pdb_string)
 
@@ -412,11 +412,11 @@ class ComplexPredictor:
                     res_id = f"{prot_atom['residue']}{prot_atom['res_num']}"
                     contact_residues.add(res_id)
 
-        return sorted(list(contact_residues))
+        return sorted(contact_residues)
 
     def _estimate_binding_energy(
         self,
-        interactions: List[LigandInteraction],
+        interactions: list[LigandInteraction],
         ligand_smiles: str,
     ) -> float:
         """Estimate binding energy from interactions.
@@ -446,7 +446,7 @@ class ComplexPredictor:
                 if mol:
                     n_rotatable = Descriptors.NumRotatableBonds(mol)
                     total_energy += 0.5 * n_rotatable  # Penalty for flexibility
-            except:
+            except Exception:
                 pass
 
         return total_energy
@@ -479,7 +479,7 @@ class ComplexPredictor:
         alphafold_prediction: PredictionResult,
         docking_pose_pdb: str,
         ligand_smiles: str,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Compare AlphaFold prediction with docking results.
 
         Args:
@@ -526,9 +526,9 @@ class ComplexPredictor:
     def batch_predict(
         self,
         protein_sequence: str,
-        ligand_smiles_list: List[str],
+        ligand_smiles_list: list[str],
         max_concurrent: int = 5,
-    ) -> List[Tuple[str, PredictionResult, ComplexAnalysis]]:
+    ) -> list[tuple[str, PredictionResult, ComplexAnalysis]]:
         """Predict complexes for multiple ligands.
 
         Args:
@@ -560,8 +560,8 @@ class ComplexPredictor:
 
     def rank_ligands(
         self,
-        results: List[Tuple[str, PredictionResult, ComplexAnalysis]],
-    ) -> List[Tuple[str, float, ComplexAnalysis]]:
+        results: list[tuple[str, PredictionResult, ComplexAnalysis]],
+    ) -> list[tuple[str, float, ComplexAnalysis]]:
         """Rank ligands by predicted binding affinity.
 
         Args:
@@ -572,7 +572,7 @@ class ComplexPredictor:
         """
         scored = []
 
-        for smiles, prediction, analysis in results:
+        for smiles, _prediction, analysis in results:
             # Combined score: binding energy + interaction count
             n_interactions = len(analysis.interactions)
             score = analysis.binding_energy_estimate - 0.5 * n_interactions
@@ -585,7 +585,7 @@ class ComplexPredictor:
 
     def generate_report(
         self,
-        results: List[Tuple[str, PredictionResult, ComplexAnalysis]],
+        results: list[tuple[str, PredictionResult, ComplexAnalysis]],
         output_path: str,
     ) -> None:
         """Generate comprehensive analysis report.
@@ -607,7 +607,7 @@ class ComplexPredictor:
         lines.append("TOP RANKED COMPOUNDS")
         lines.append("-" * 70)
 
-        for rank, (smiles, score, analysis) in enumerate(ranked[:10], 1):
+        for rank, (smiles, _score, analysis) in enumerate(ranked[:10], 1):
             lines.append(f"\nRank {rank}:")
             lines.append(f"  SMILES: {smiles[:60]}...")
             lines.append(f"  Binding Energy: {analysis.binding_energy_estimate:.2f} kcal/mol")

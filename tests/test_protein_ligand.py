@@ -4,14 +4,11 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-
 from src.data.protein_ligand import (
     PLIFConfig,
     ProteinLigandFeaturizer,
     compute_ligand_pharmacophore,
     pharmacophoric_overlap_score,
-    PHARMACOPHORE_FEATURE_NAMES,
-    TB_POCKET_PHARMACOPHORES,
 )
 
 ASPIRIN = "CC(=O)Oc1ccccc1C(=O)O"

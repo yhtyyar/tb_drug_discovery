@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-
 from src.analysis import (
     SARCliffConfig,
-    MMPConfig,
     activity_landscape_index,
     cliff_summary,
     cliffs_to_dataframe,

@@ -5,13 +5,12 @@ This module provides consistent logging configuration across the project.
 
 import sys
 from pathlib import Path
-from typing import Optional
 
 from loguru import logger
 
 
 def setup_logger(
-    log_file: Optional[str] = None,
+    log_file: str | None = None,
     level: str = "INFO",
     rotation: str = "10 MB",
     retention: str = "1 week",

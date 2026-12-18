@@ -13,9 +13,7 @@ References:
 
 import random
 from collections import defaultdict
-from typing import Dict, List, Optional, Tuple
 
-import numpy as np
 import pandas as pd
 from loguru import logger
 
@@ -32,7 +30,7 @@ def get_scaffold(
     smiles: str,
     generic: bool = False,
     include_chirality: bool = True,
-) -> Optional[str]:
+) -> str | None:
     """Compute Bemis-Murcko scaffold for a SMILES string.
 
     Args:
@@ -64,13 +62,13 @@ def get_scaffold(
 
 
 def scaffold_split(
-    smiles_list: List[str],
+    smiles_list: list[str],
     frac_train: float = 0.7,
     frac_val: float = 0.15,
     frac_test: float = 0.15,
     random_seed: int = 42,
     balanced: bool = True,
-) -> Tuple[List[int], List[int], List[int]]:
+) -> tuple[list[int], list[int], list[int]]:
     """Split dataset indices by Bemis-Murcko scaffold.
 
     Scaffolds are sorted by frequency (largest first) and greedily
@@ -99,7 +97,7 @@ def scaffold_split(
     rng = random.Random(random_seed)
 
     # Build scaffold → molecule index mapping
-    scaffold_to_indices: Dict[str, List[int]] = defaultdict(list)
+    scaffold_to_indices: dict[str, list[int]] = defaultdict(list)
     for i, smi in enumerate(smiles_list):
         scaffold = get_scaffold(smi)
         if scaffold is None:
@@ -143,7 +141,7 @@ def scaffold_split_df(
     frac_val: float = 0.15,
     frac_test: float = 0.15,
     random_seed: int = 42,
-) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Scaffold split on a DataFrame.
 
     Args:
@@ -170,10 +168,10 @@ def scaffold_split_df(
 
 
 def scaffold_k_fold(
-    smiles_list: List[str],
+    smiles_list: list[str],
     n_folds: int = 5,
     random_seed: int = 42,
-) -> List[Tuple[List[int], List[int]]]:
+) -> list[tuple[list[int], list[int]]]:
     """Scaffold-aware k-fold cross-validation.
 
     Assigns scaffold groups round-robin across k folds to ensure each
@@ -189,7 +187,7 @@ def scaffold_k_fold(
     """
     rng = random.Random(random_seed)
 
-    scaffold_to_indices: Dict[str, List[int]] = defaultdict(list)
+    scaffold_to_indices: dict[str, list[int]] = defaultdict(list)
     for i, smi in enumerate(smiles_list):
         scaffold = get_scaffold(smi) or f"__invalid_{i}__"
         scaffold_to_indices[scaffold].append(i)
@@ -198,7 +196,7 @@ def scaffold_k_fold(
     groups = sorted(scaffold_to_indices.values(), key=lambda g: (-len(g), rng.random()))
 
     # Assign groups round-robin to folds
-    fold_buckets: List[List[int]] = [[] for _ in range(n_folds)]
+    fold_buckets: list[list[int]] = [[] for _ in range(n_folds)]
     for i, group in enumerate(groups):
         fold_buckets[i % n_folds].extend(group)
 

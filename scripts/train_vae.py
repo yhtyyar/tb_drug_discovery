@@ -5,7 +5,7 @@ Train a Variational Autoencoder on SMILES data for de novo drug design.
 
 Usage:
     python scripts/train_vae.py --data data/processed/cleaned_chembl_inhA.csv
-    
+
     python scripts/train_vae.py --data data/raw/chembl_1849_ic50.csv \\
         --latent-dim 256 --epochs 100 --batch-size 64
 
@@ -26,7 +26,6 @@ import numpy as np
 import pandas as pd
 import torch
 from loguru import logger
-
 from src.utils.logger import setup_logger
 
 # Optional MLflow tracking
@@ -47,10 +46,10 @@ def parse_args():
 Examples:
     # Basic training
     python scripts/train_vae.py --data data/processed/cleaned_chembl_inhA.csv
-    
+
     # Custom architecture
     python scripts/train_vae.py --data data.csv --latent-dim 512 --hidden-dim 1024
-    
+
     # Generate molecules after training
     python scripts/train_vae.py --data data.csv --generate 1000
         """,
@@ -175,9 +174,9 @@ def main():
         )
 
     # Import modules
-    from src.generation.tokenizer import SmilesTokenizer, get_smiles_statistics
-    from src.generation.vae import SmilesVAE, KLAnnealer
     from src.generation.generator import MoleculeGenerator, validate_smiles
+    from src.generation.tokenizer import SmilesTokenizer, get_smiles_statistics
+    from src.generation.vae import KLAnnealer, SmilesVAE
 
     # Step 1: Load data
     logger.info("\nStep 1: Loading data...")
@@ -255,7 +254,7 @@ def main():
     logger.info("\nStep 5: Evaluating reconstruction...")
 
     sample_smiles = valid_smiles[:100]
-    reconstructed, recon_accuracy = generator.reconstruct(sample_smiles)
+    _reconstructed, recon_accuracy = generator.reconstruct(sample_smiles)
     logger.info(f"Reconstruction accuracy: {recon_accuracy:.2%}")
 
     # Step 6: Generate molecules
@@ -271,7 +270,7 @@ def main():
     # Evaluate generation
     metrics = generator.evaluate(generated, reference_smiles=valid_smiles)
 
-    logger.info(f"\nGeneration metrics:")
+    logger.info("\nGeneration metrics:")
     logger.info(f"  Validity:   {metrics.get('validity', 0):.2%}")
     logger.info(f"  Uniqueness: {metrics.get('uniqueness', 0):.2%}")
     logger.info(f"  Novelty:    {metrics.get('novelty', 0):.2%}")

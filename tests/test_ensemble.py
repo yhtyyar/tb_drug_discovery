@@ -7,15 +7,14 @@ Tests cover:
 - Factory functions
 """
 
-import pytest
 import numpy as np
+import pytest
 from sklearn.datasets import make_classification, make_regression
 from sklearn.model_selection import train_test_split
-
 from src.models.ensemble import (
-    VotingEnsemble,
-    StackingEnsemble,
     BlendingEnsemble,
+    StackingEnsemble,
+    VotingEnsemble,
     create_ensemble,
     train_best_ensemble,
 )
@@ -59,7 +58,7 @@ class TestVotingEnsemble:
 
     def test_fit_classification(self, classification_data):
         """Test fitting on classification data."""
-        X_train, X_test, y_train, y_test = classification_data
+        X_train, _X_test, y_train, _y_test = classification_data
 
         ensemble = VotingEnsemble(task="classification")
         ensemble.fit(X_train, y_train)
@@ -68,7 +67,7 @@ class TestVotingEnsemble:
 
     def test_predict_classification(self, classification_data):
         """Test prediction on classification data."""
-        X_train, X_test, y_train, y_test = classification_data
+        X_train, X_test, y_train, _y_test = classification_data
 
         ensemble = VotingEnsemble(task="classification")
         ensemble.fit(X_train, y_train)
@@ -80,7 +79,7 @@ class TestVotingEnsemble:
 
     def test_predict_proba(self, classification_data):
         """Test probability prediction."""
-        X_train, X_test, y_train, y_test = classification_data
+        X_train, X_test, y_train, _y_test = classification_data
 
         ensemble = VotingEnsemble(task="classification", voting="soft")
         ensemble.fit(X_train, y_train)
@@ -133,7 +132,7 @@ class TestVotingEnsemble:
 
     def test_weighted_voting(self, classification_data):
         """Test weighted voting."""
-        X_train, X_test, y_train, y_test = classification_data
+        X_train, X_test, y_train, _y_test = classification_data
 
         ensemble = VotingEnsemble(
             task="classification",
@@ -158,7 +157,7 @@ class TestStackingEnsemble:
 
     def test_fit_classification(self, classification_data):
         """Test fitting on classification data."""
-        X_train, X_test, y_train, y_test = classification_data
+        X_train, _X_test, y_train, _y_test = classification_data
 
         ensemble = StackingEnsemble(task="classification", cv_folds=3)
         ensemble.fit(X_train, y_train)
@@ -168,7 +167,7 @@ class TestStackingEnsemble:
 
     def test_predict(self, classification_data):
         """Test prediction."""
-        X_train, X_test, y_train, y_test = classification_data
+        X_train, X_test, y_train, _y_test = classification_data
 
         ensemble = StackingEnsemble(task="classification", cv_folds=3)
         ensemble.fit(X_train, y_train)
@@ -179,7 +178,7 @@ class TestStackingEnsemble:
 
     def test_predict_proba(self, classification_data):
         """Test probability prediction."""
-        X_train, X_test, y_train, y_test = classification_data
+        X_train, X_test, y_train, _y_test = classification_data
 
         ensemble = StackingEnsemble(task="classification", cv_folds=3)
         ensemble.fit(X_train, y_train)
@@ -190,7 +189,7 @@ class TestStackingEnsemble:
 
     def test_use_features(self, classification_data):
         """Test stacking with original features."""
-        X_train, X_test, y_train, y_test = classification_data
+        X_train, X_test, y_train, _y_test = classification_data
 
         ensemble = StackingEnsemble(
             task="classification",
@@ -204,7 +203,7 @@ class TestStackingEnsemble:
 
     def test_get_feature_importance(self, classification_data):
         """Test feature importance extraction."""
-        X_train, X_test, y_train, y_test = classification_data
+        X_train, _X_test, y_train, _y_test = classification_data
 
         ensemble = StackingEnsemble(task="classification", cv_folds=3)
         ensemble.fit(X_train, y_train)
@@ -238,7 +237,7 @@ class TestBlendingEnsemble:
 
     def test_fit(self, classification_data):
         """Test fitting."""
-        X_train, X_test, y_train, y_test = classification_data
+        X_train, _X_test, y_train, _y_test = classification_data
 
         ensemble = BlendingEnsemble(task="classification", holdout_ratio=0.3)
         ensemble.fit(X_train, y_train)
@@ -247,7 +246,7 @@ class TestBlendingEnsemble:
 
     def test_predict(self, classification_data):
         """Test prediction."""
-        X_train, X_test, y_train, y_test = classification_data
+        X_train, X_test, y_train, _y_test = classification_data
 
         ensemble = BlendingEnsemble(task="classification")
         ensemble.fit(X_train, y_train)
@@ -293,7 +292,7 @@ class TestFactoryFunctions:
 
     def test_train_best_ensemble(self, classification_data):
         """Test automatic best ensemble selection."""
-        X_train, X_test, y_train, y_test = classification_data
+        X_train, _X_test, y_train, _y_test = classification_data
 
         # Split train into train/val
         X_tr, X_val, y_tr, y_val = train_test_split(
@@ -313,7 +312,7 @@ class TestSaveLoad:
 
     def test_save_load_voting(self, classification_data, tmp_path):
         """Test saving and loading voting ensemble."""
-        X_train, X_test, y_train, y_test = classification_data
+        X_train, X_test, y_train, _y_test = classification_data
 
         ensemble = VotingEnsemble(task="classification")
         ensemble.fit(X_train, y_train)
@@ -331,7 +330,7 @@ class TestSaveLoad:
 
     def test_save_load_stacking(self, classification_data, tmp_path):
         """Test saving and loading stacking ensemble."""
-        X_train, X_test, y_train, y_test = classification_data
+        X_train, _X_test, y_train, _y_test = classification_data
 
         ensemble = StackingEnsemble(task="classification", cv_folds=3)
         ensemble.fit(X_train, y_train)

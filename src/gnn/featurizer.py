@@ -15,15 +15,13 @@ Example:
     >>> print(data.edge_index.shape)  # Edge connectivity
 """
 
-from typing import Dict, List, Optional, Tuple, Union
-
 import numpy as np
 import torch
 from loguru import logger
 from torch.utils.data import Dataset
 
 try:
-    from torch_geometric.data import Data, Batch
+    from torch_geometric.data import Batch, Data
 
     HAS_TORCH_GEOMETRIC = True
 except ImportError:
@@ -76,7 +74,7 @@ BOND_FEATURES = {
 }
 
 
-def one_hot_encoding(value, choices: List) -> List[int]:
+def one_hot_encoding(value, choices: list) -> list[int]:
     """One-hot encode a value from a list of choices.
 
     Args:
@@ -119,8 +117,8 @@ class MolecularGraphFeaturizer:
 
     def __init__(
         self,
-        atom_features: Optional[List[str]] = None,
-        bond_features: Optional[List[str]] = None,
+        atom_features: list[str] | None = None,
+        bond_features: list[str] | None = None,
         add_self_loops: bool = False,
         add_hydrogens: bool = False,
     ):
@@ -173,7 +171,7 @@ class MolecularGraphFeaturizer:
                 dim += 1
         return dim
 
-    def get_atom_features(self, atom) -> List[float]:
+    def get_atom_features(self, atom) -> list[float]:
         """Extract features for a single atom.
 
         Args:
@@ -206,7 +204,7 @@ class MolecularGraphFeaturizer:
 
         return features
 
-    def get_bond_features(self, bond) -> List[float]:
+    def get_bond_features(self, bond) -> list[float]:
         """Extract features for a single bond.
 
         Args:
@@ -232,8 +230,8 @@ class MolecularGraphFeaturizer:
     def smiles_to_graph(
         self,
         smiles: str,
-        y: Optional[Union[float, int, List]] = None,
-    ) -> Optional[Data]:
+        y: float | int | list | None = None,
+    ) -> Data | None:
         """Convert SMILES to PyTorch Geometric Data object.
 
         Args:
@@ -306,10 +304,10 @@ class MolecularGraphFeaturizer:
 
     def batch_smiles_to_graphs(
         self,
-        smiles_list: List[str],
-        y_list: Optional[List] = None,
+        smiles_list: list[str],
+        y_list: list | None = None,
         progress: bool = True,
-    ) -> List[Data]:
+    ) -> list[Data]:
         """Convert multiple SMILES to graphs.
 
         Args:
@@ -361,9 +359,9 @@ class MoleculeDataset(Dataset):
 
     def __init__(
         self,
-        smiles_list: List[str],
-        y_list: Optional[List] = None,
-        featurizer: Optional[MolecularGraphFeaturizer] = None,
+        smiles_list: list[str],
+        y_list: list | None = None,
+        featurizer: MolecularGraphFeaturizer | None = None,
         transform=None,
     ):
         self.smiles_list = smiles_list
@@ -401,7 +399,7 @@ class MoleculeDataset(Dataset):
         """Number of edge (bond) features."""
         return self.featurizer.bond_dim
 
-    def get_statistics(self) -> Dict:
+    def get_statistics(self) -> dict:
         """Get dataset statistics."""
         num_nodes = [g.num_nodes for g in self.graphs]
         num_edges = [g.edge_index.size(1) for g in self.graphs]
@@ -425,14 +423,14 @@ class MoleculeDataset(Dataset):
 
 
 def create_data_loaders(
-    smiles_list: List[str],
-    y_list: List,
+    smiles_list: list[str],
+    y_list: list,
     train_ratio: float = 0.8,
     val_ratio: float = 0.1,
     batch_size: int = 32,
     random_seed: int = 42,
-    featurizer: Optional[MolecularGraphFeaturizer] = None,
-) -> Tuple:
+    featurizer: MolecularGraphFeaturizer | None = None,
+) -> tuple:
     """Create train/val/test DataLoaders.
 
     Args:

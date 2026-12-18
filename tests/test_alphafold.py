@@ -7,27 +7,25 @@ Tests cover:
 - Binding site detection
 """
 
-import pytest
-import numpy as np
 from pathlib import Path
-from unittest.mock import Mock, patch, MagicMock
 
+import numpy as np
+import pytest
 from src.alphafold.client import (
-    AlphaFoldConfig,
     AlphaFoldClient,
+    AlphaFoldConfig,
     PredictionResult,
 )
-from src.alphafold.structure_analysis import (
-    StructureAnalyzer,
-    BindingSite,
-    StructureQuality,
-)
 from src.alphafold.complex_prediction import (
+    ComplexAnalysis,
     ComplexPredictor,
     LigandInteraction,
-    ComplexAnalysis,
 )
-
+from src.alphafold.structure_analysis import (
+    BindingSite,
+    StructureAnalyzer,
+    StructureQuality,
+)
 
 # Sample PDB string for testing
 SAMPLE_PDB = """ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00 50.00           N
@@ -424,7 +422,7 @@ class TestComplexPredictor:
         client = AlphaFoldClient(config)
         predictor = ComplexPredictor(client)
 
-        ligand_atoms, protein_atoms = predictor._parse_complex_atoms(SAMPLE_PDB)
+        _ligand_atoms, protein_atoms = predictor._parse_complex_atoms(SAMPLE_PDB)
 
         # All atoms in sample are protein (standard residues)
         assert len(protein_atoms) > 0

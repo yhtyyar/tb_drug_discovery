@@ -185,7 +185,7 @@ def split_data(
         from sklearn.model_selection import train_test_split
 
         stratify = y if args.task == "classification" else None
-        X_train, X_test, y_train, y_test, smiles_train, smiles_test = train_test_split(
+        X_train, X_test, y_train, y_test, _smiles_train, _smiles_test = train_test_split(
             X, y, smiles, test_size=0.2, random_state=args.seed, stratify=stratify
         )
 
@@ -463,8 +463,8 @@ def main() -> int:
         "provenance": prov,
         "task": args.task,
         "split_strategy": args.split,
-        "n_samples_train": int(len(X_train)),
-        "n_samples_test": int(len(X_test)),
+        "n_samples_train": len(X_train),
+        "n_samples_test": len(X_test),
         "n_features": len(feature_cols),
         "hyperparams": {
             "n_estimators": n_estimators,

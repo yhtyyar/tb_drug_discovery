@@ -17,26 +17,24 @@ Example:
     >>> metrics = ensemble.evaluate(X_test, y_test)
 """
 
-import json
 import pickle
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
 from loguru import logger
 from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin, clone
-from sklearn.model_selection import cross_val_predict, StratifiedKFold, KFold
 from sklearn.metrics import (
-    roc_auc_score,
     accuracy_score,
-    precision_score,
-    recall_score,
     f1_score,
-    r2_score,
-    mean_squared_error,
     mean_absolute_error,
+    mean_squared_error,
+    precision_score,
+    r2_score,
+    recall_score,
+    roc_auc_score,
 )
+from sklearn.model_selection import KFold, StratifiedKFold, cross_val_predict
 
 
 class BaseEnsemble(BaseEstimator):
@@ -60,10 +58,14 @@ class BaseEnsemble(BaseEstimator):
         self.base_models = []
         self.model_names = []
 
-    def _get_default_models(self) -> List[Tuple[str, BaseEstimator]]:
+    def _get_default_models(self) -> list[tuple[str, BaseEstimator]]:
         """Get default base models for ensemble."""
-        from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-        from sklearn.ensemble import GradientBoostingClassifier, GradientBoostingRegressor
+        from sklearn.ensemble import (
+            GradientBoostingClassifier,
+            GradientBoostingRegressor,
+            RandomForestClassifier,
+            RandomForestRegressor,
+        )
         from sklearn.linear_model import LogisticRegression, Ridge
         from sklearn.svm import SVC, SVR
 
@@ -93,8 +95,8 @@ class BaseEnsemble(BaseEstimator):
             ]
 
     def _add_boosting_models(
-        self, models: List[Tuple[str, BaseEstimator]]
-    ) -> List[Tuple[str, BaseEstimator]]:
+        self, models: list[tuple[str, BaseEstimator]]
+    ) -> list[tuple[str, BaseEstimator]]:
         """Add XGBoost and LightGBM if available."""
         try:
             import xgboost as xgb
@@ -150,7 +152,7 @@ class BaseEnsemble(BaseEstimator):
 
         return models
 
-    def evaluate(self, X: np.ndarray, y: np.ndarray) -> Dict[str, float]:
+    def evaluate(self, X: np.ndarray, y: np.ndarray) -> dict[str, float]:
         """Evaluate ensemble on test data."""
         if not self.is_fitted:
             raise ValueError("Ensemble not fitted")
@@ -210,9 +212,9 @@ class VotingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
 
     def __init__(
         self,
-        models: Optional[List[Tuple[str, BaseEstimator]]] = None,
+        models: list[tuple[str, BaseEstimator]] | None = None,
         voting: str = "soft",
-        weights: Optional[List[float]] = None,
+        weights: list[float] | None = None,
         task: str = "classification",
         random_seed: int = 42,
     ):
@@ -236,7 +238,7 @@ class VotingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
         """Fit all base models."""
         logger.info(f"Training {len(self.base_models)} base models...")
 
-        for name, model in zip(self.model_names, self.base_models):
+        for name, model in zip(self.model_names, self.base_models, strict=False):
             logger.debug(f"Training {name}...")
             model.fit(X, y)
 
@@ -288,11 +290,11 @@ class VotingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
             return np.average(probas, axis=0, weights=self.weights)
         return probas.mean(axis=0)
 
-    def get_model_scores(self, X: np.ndarray, y: np.ndarray) -> Dict[str, float]:
+    def get_model_scores(self, X: np.ndarray, y: np.ndarray) -> dict[str, float]:
         """Get individual model scores."""
         scores = {}
 
-        for name, model in zip(self.model_names, self.base_models):
+        for name, model in zip(self.model_names, self.base_models, strict=False):
             y_pred = model.predict(X)
 
             if self.task == "classification":
@@ -328,8 +330,8 @@ class StackingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
 
     def __init__(
         self,
-        base_models: Optional[List[Tuple[str, BaseEstimator]]] = None,
-        meta_model: Optional[BaseEstimator] = None,
+        base_models: list[tuple[str, BaseEstimator]] | None = None,
+        meta_model: BaseEstimator | None = None,
         cv_folds: int = 5,
         use_features: bool = False,
         task: str = "classification",
@@ -384,7 +386,7 @@ class StackingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
             cv = KFold(n_splits=self.cv_folds, shuffle=True, random_state=self.random_seed)
 
         # Get OOF predictions from each base model
-        for i, (name, model) in enumerate(zip(self.model_names, self.base_models)):
+        for i, (name, model) in enumerate(zip(self.model_names, self.base_models, strict=False)):
             logger.debug(f"Getting OOF predictions for {name}...")
 
             if self.task == "classification" and hasattr(model, "predict_proba"):
@@ -407,7 +409,7 @@ class StackingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
         # Fit base models on full training data for inference
         logger.debug("Fitting base models on full data...")
         self.fitted_base_models = []
-        for name, model in zip(self.model_names, self.base_models):
+        for name, model in zip(self.model_names, self.base_models, strict=False):
             fitted_model = clone(model)
             fitted_model.fit(X, y)
             self.fitted_base_models.append(fitted_model)
@@ -498,8 +500,8 @@ class BlendingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
 
     def __init__(
         self,
-        base_models: Optional[List[Tuple[str, BaseEstimator]]] = None,
-        meta_model: Optional[BaseEstimator] = None,
+        base_models: list[tuple[str, BaseEstimator]] | None = None,
+        meta_model: BaseEstimator | None = None,
         holdout_ratio: float = 0.2,
         task: str = "classification",
         random_seed: int = 42,
@@ -549,7 +551,7 @@ class BlendingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
         holdout_predictions = np.zeros((n_holdout, n_models))
 
         self.fitted_base_models = []
-        for i, (name, model) in enumerate(zip(self.model_names, self.base_models)):
+        for i, (name, model) in enumerate(zip(self.model_names, self.base_models, strict=False)):
             logger.debug(f"Training {name}...")
             fitted = clone(model)
             fitted.fit(X_train, y_train)
@@ -565,7 +567,7 @@ class BlendingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
 
         # Retrain base models on full data for inference
         self.fitted_base_models = []
-        for name, model in zip(self.model_names, self.base_models):
+        for name, model in zip(self.model_names, self.base_models, strict=False):
             fitted = clone(model)
             fitted.fit(X, y)
             self.fitted_base_models.append(fitted)
@@ -638,7 +640,7 @@ def train_best_ensemble(
     X_val: np.ndarray,
     y_val: np.ndarray,
     task: str = "classification",
-) -> Tuple[BaseEnsemble, Dict[str, float]]:
+) -> tuple[BaseEnsemble, dict[str, float]]:
     """Train and select the best ensemble type.
 
     Args:

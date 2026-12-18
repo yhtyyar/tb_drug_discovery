@@ -17,7 +17,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 try:
-    from hypothesis import given, settings, assume, HealthCheck
+    from hypothesis import HealthCheck, assume, given, settings
     from hypothesis import strategies as st
 
     HYPOTHESIS_AVAILABLE = True
@@ -170,7 +170,7 @@ class TestDataSplitInvariants:
         X = np.random.randn(n, 5)
         y = np.random.randn(n)
         prep = DataPreprocessor(random_seed=seed)
-        X_train, X_val, X_test, y_train, y_val, y_test = prep.split_data(X, y)
+        X_train, X_val, X_test, _y_train, _y_val, _y_test = prep.split_data(X, y)
         total = len(X_train) + len(X_val) + len(X_test)
         assert total == n, f"Lost samples: {total} != {n}"
 
@@ -191,7 +191,7 @@ class TestDataSplitInvariants:
         split1 = p1.split_data(X, y)
         split2 = p2.split_data(X, y)
 
-        for a, b in zip(split1, split2):
+        for a, b in zip(split1, split2, strict=False):
             np.testing.assert_array_equal(a, b)
 
 

@@ -10,10 +10,8 @@ Functions:
     - extract_binding_site: Get binding site coordinates
 """
 
-import os
 import tempfile
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import requests
@@ -36,7 +34,7 @@ class ProteinPreparator:
         >>> center, size = prep.get_binding_site(clean_path, "TCL")
     """
 
-    def __init__(self, work_dir: Optional[str] = None):
+    def __init__(self, work_dir: str | None = None):
         """Initialize protein preparator.
 
         Args:
@@ -53,7 +51,7 @@ class ProteinPreparator:
     def download_pdb(
         self,
         pdb_id: str,
-        output_path: Optional[str] = None,
+        output_path: str | None = None,
     ) -> str:
         """Download PDB structure from RCSB.
 
@@ -90,12 +88,12 @@ class ProteinPreparator:
     def clean_protein(
         self,
         pdb_path: str,
-        output_path: Optional[str] = None,
+        output_path: str | None = None,
         remove_water: bool = True,
         remove_ions: bool = True,
         remove_ligands: bool = True,
-        keep_ligand: Optional[str] = None,
-        select_chain: Optional[str] = None,
+        keep_ligand: str | None = None,
+        select_chain: str | None = None,
         remove_altloc: bool = True,
     ) -> str:
         """Clean protein structure for docking.
@@ -122,7 +120,7 @@ class ProteinPreparator:
 
         cleaned_lines = []
 
-        with open(pdb_path, "r") as f:
+        with open(pdb_path) as f:
             for line in f:
                 record_type = line[0:6].strip()
 
@@ -182,7 +180,7 @@ class ProteinPreparator:
         pdb_path: str,
         ligand_resname: str,
         padding: float = 5.0,
-    ) -> Tuple[Tuple[float, float, float], Tuple[float, float, float]]:
+    ) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
         """Extract binding site coordinates from co-crystallized ligand.
 
         Args:
@@ -195,7 +193,7 @@ class ProteinPreparator:
         """
         coords = []
 
-        with open(pdb_path, "r") as f:
+        with open(pdb_path) as f:
             for line in f:
                 if line.startswith(("ATOM", "HETATM")):
                     resname = line[17:20].strip()
@@ -229,7 +227,7 @@ class ProteinPreparator:
         pdb_path: str,
         ligand_resname: str,
         distance_cutoff: float = 5.0,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """Find protein residues within distance of ligand.
 
         Args:
@@ -243,7 +241,7 @@ class ProteinPreparator:
         ligand_atoms = []
         protein_atoms = []
 
-        with open(pdb_path, "r") as f:
+        with open(pdb_path) as f:
             for line in f:
                 if not line.startswith(("ATOM", "HETATM")):
                     continue
@@ -299,7 +297,7 @@ class ProteinPreparator:
         self,
         pdb_path: str,
         chain_id: str,
-        output_path: Optional[str] = None,
+        output_path: str | None = None,
     ) -> str:
         """Extract a single chain from PDB file.
 
@@ -317,7 +315,7 @@ class ProteinPreparator:
 
         extracted_lines = []
 
-        with open(pdb_path, "r") as f:
+        with open(pdb_path) as f:
             for line in f:
                 if line.startswith(("ATOM", "HETATM")):
                     chain = line[21].strip()
@@ -339,7 +337,7 @@ class ProteinPreparator:
 
         return output_path
 
-    def get_structure_info(self, pdb_path: str) -> Dict:
+    def get_structure_info(self, pdb_path: str) -> dict:
         """Get basic information about PDB structure.
 
         Args:
@@ -353,7 +351,7 @@ class ProteinPreparator:
         ligands = set()
         n_atoms = 0
 
-        with open(pdb_path, "r") as f:
+        with open(pdb_path) as f:
             for line in f:
                 if line.startswith("ATOM"):
                     chain = line[21].strip()
@@ -409,7 +407,7 @@ TB_TARGETS = {
 def prepare_tb_target(
     target_name: str,
     output_dir: str = "data/structures",
-) -> Dict:
+) -> dict:
     """Download and prepare a TB drug target for docking.
 
     Args:

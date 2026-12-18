@@ -15,8 +15,6 @@ Example:
     >>> loss = vae.loss_function(reconstructed, x, mu, logvar)
 """
 
-from typing import Dict, List, Optional, Tuple
-
 import numpy as np
 import torch
 import torch.nn as nn
@@ -114,7 +112,7 @@ class VAEEncoder(nn.Module):
         self.fc_mu = nn.Linear(encoder_output_dim, latent_dim)
         self.fc_logvar = nn.Linear(encoder_output_dim, latent_dim)
 
-    def forward(self, x: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Encode sequences to latent parameters.
 
         Args:
@@ -193,7 +191,7 @@ class VAEDecoder(nn.Module):
     def forward(
         self,
         z: torch.Tensor,
-        target: Optional[torch.Tensor] = None,
+        target: torch.Tensor | None = None,
         teacher_forcing_ratio: float = 1.0,
     ) -> torch.Tensor:
         """Decode latent vectors to sequences.
@@ -254,7 +252,7 @@ class VAEDecoder(nn.Module):
     def generate(
         self,
         z: torch.Tensor,
-        max_length: Optional[int] = None,
+        max_length: int | None = None,
         temperature: float = 1.0,
         top_k: int = 0,
     ) -> torch.Tensor:
@@ -393,7 +391,7 @@ class SmilesVAE(nn.Module):
             return mu + eps * std
         return mu
 
-    def encode(self, x: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    def encode(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """Encode sequences to latent space.
 
         Args:
@@ -409,7 +407,7 @@ class SmilesVAE(nn.Module):
     def decode(
         self,
         z: torch.Tensor,
-        target: Optional[torch.Tensor] = None,
+        target: torch.Tensor | None = None,
         teacher_forcing_ratio: float = 1.0,
     ) -> torch.Tensor:
         """Decode latent vectors to sequences.
@@ -428,7 +426,7 @@ class SmilesVAE(nn.Module):
         self,
         x: torch.Tensor,
         teacher_forcing_ratio: float = 1.0,
-    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """Forward pass through VAE.
 
         Args:
@@ -449,7 +447,7 @@ class SmilesVAE(nn.Module):
         mu: torch.Tensor,
         logvar: torch.Tensor,
         kl_weight: float = 1.0,
-    ) -> Dict[str, torch.Tensor]:
+    ) -> dict[str, torch.Tensor]:
         """Compute VAE loss.
 
         Args:
@@ -486,7 +484,7 @@ class SmilesVAE(nn.Module):
         num_samples: int = 1,
         temperature: float = 1.0,
         top_k: int = 0,
-        device: Optional[torch.device] = None,
+        device: torch.device | None = None,
     ) -> torch.Tensor:
         """Generate novel SMILES from random latent vectors.
 
@@ -532,7 +530,7 @@ class SmilesVAE(nn.Module):
         x1: torch.Tensor,
         x2: torch.Tensor,
         num_steps: int = 10,
-    ) -> List[torch.Tensor]:
+    ) -> list[torch.Tensor]:
         """Interpolate between two molecules in latent space.
 
         Args:
@@ -570,7 +568,7 @@ class SmilesVAE(nn.Module):
         logger.info(f"VAE saved: {path}")
 
     @classmethod
-    def load(cls, path: str, device: Optional[torch.device] = None) -> "SmilesVAE":
+    def load(cls, path: str, device: torch.device | None = None) -> "SmilesVAE":
         """Load model from file."""
         if device is None:
             device = torch.device("cpu")

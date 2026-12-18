@@ -13,19 +13,19 @@ Classes:
     QSAROptimizer: Hyperparameter optimization for QSAR
 """
 
-from .qsar_model import QSARModel
+from .active_learning import UCB, ActiveLearner, ExpectedImprovement, MaxEntropy, ThompsonSampling
+from .applicability_domain import BoundingBoxAD, EnsembleAD, LeverageAD
 from .calibration import QSARCalibrator
-from .applicability_domain import BoundingBoxAD, LeverageAD, EnsembleAD
-from .active_learning import ActiveLearner, UCB, ExpectedImprovement, ThompsonSampling, MaxEntropy
 from .multitask_qsar import (
+    DEFAULT_TARGETS,
+    TB_TARGETS,
+    MultiTaskConfig,
     MultiTaskQSAR,
     MultiTaskQSARSklearn,
-    MultiTaskConfig,
     create_multitask_model,
     evaluate_multitask,
-    TB_TARGETS,
-    DEFAULT_TARGETS,
 )
+from .qsar_model import QSARModel
 
 try:
     from .chemberta import ChemBERTaFeaturizer, ChemBERTaQSAR, compare_representations
@@ -34,44 +34,44 @@ try:
 except ImportError:
     _HAS_CHEMBERTA = False
 from .ensemble import (
-    VotingEnsemble,
-    StackingEnsemble,
     BlendingEnsemble,
+    StackingEnsemble,
+    VotingEnsemble,
     create_ensemble,
     train_best_ensemble,
 )
 from .hyperopt import (
-    QSAROptimizer,
     GNNOptimizer,
     OptimizationConfig,
+    QSAROptimizer,
     run_full_optimization,
 )
 
 __all__ = [
-    "QSARModel",
-    "VotingEnsemble",
-    "StackingEnsemble",
-    "BlendingEnsemble",
-    "create_ensemble",
-    "train_best_ensemble",
-    "QSAROptimizer",
-    "GNNOptimizer",
-    "OptimizationConfig",
-    "run_full_optimization",
-    "QSARCalibrator",
-    "BoundingBoxAD",
-    "LeverageAD",
-    "EnsembleAD",
-    "ActiveLearner",
+    "DEFAULT_TARGETS",
+    "TB_TARGETS",
     "UCB",
+    "ActiveLearner",
+    "BlendingEnsemble",
+    "BoundingBoxAD",
+    "EnsembleAD",
     "ExpectedImprovement",
-    "ThompsonSampling",
+    "GNNOptimizer",
+    "LeverageAD",
     "MaxEntropy",
+    "MultiTaskConfig",
     "MultiTaskQSAR",
     "MultiTaskQSARSklearn",
-    "MultiTaskConfig",
+    "OptimizationConfig",
+    "QSARCalibrator",
+    "QSARModel",
+    "QSAROptimizer",
+    "StackingEnsemble",
+    "ThompsonSampling",
+    "VotingEnsemble",
+    "create_ensemble",
     "create_multitask_model",
     "evaluate_multitask",
-    "TB_TARGETS",
-    "DEFAULT_TARGETS",
+    "run_full_optimization",
+    "train_best_ensemble",
 ]

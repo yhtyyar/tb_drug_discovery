@@ -11,13 +11,11 @@ Usage:
     results = docker.dock("ligand.sdf", "protein.pdbqt", center=(0,0,0), size=(20,20,20))
 """
 
-import json
 import os
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -40,13 +38,13 @@ class DockingResult:
     ligand_name: str
     smiles: str
     affinity: float  # kcal/mol (negative = better)
-    pose_file: Optional[str] = None
+    pose_file: str | None = None
     rmsd_lb: float = 0.0
     rmsd_ub: float = 0.0
     num_poses: int = 1
-    all_affinities: List[float] = field(default_factory=list)
+    all_affinities: list[float] = field(default_factory=list)
 
-    def to_dict(self) -> Dict:
+    def to_dict(self) -> dict:
         """Convert to dictionary."""
         return {
             "ligand_name": self.ligand_name,
@@ -100,14 +98,14 @@ class VinaDocker:
         self.energy_range = energy_range
         self.cpu = cpu
 
-        self.receptor_path: Optional[str] = None
-        self.center: Optional[Tuple[float, float, float]] = None
-        self.size: Optional[Tuple[float, float, float]] = None
+        self.receptor_path: str | None = None
+        self.center: tuple[float, float, float] | None = None
+        self.size: tuple[float, float, float] | None = None
 
         self._temp_dir = tempfile.mkdtemp(prefix="vina_")
         logger.info(f"VinaDocker initialized. Temp dir: {self._temp_dir}")
 
-    def check_dependencies(self) -> Dict[str, bool]:
+    def check_dependencies(self) -> dict[str, bool]:
         """Check if required external tools are available.
 
         Returns:
@@ -138,8 +136,8 @@ class VinaDocker:
     def set_receptor(
         self,
         receptor_path: str,
-        center: Tuple[float, float, float],
-        size: Tuple[float, float, float] = (25.0, 25.0, 25.0),
+        center: tuple[float, float, float],
+        size: tuple[float, float, float] = (25.0, 25.0, 25.0),
     ) -> None:
         """Set the receptor for docking.
 
@@ -216,7 +214,7 @@ class VinaDocker:
     def prepare_receptor(
         self,
         pdb_path: str,
-        output_path: Optional[str] = None,
+        output_path: str | None = None,
         remove_water: bool = True,
         remove_heteroatoms: bool = False,
     ) -> str:
@@ -276,7 +274,7 @@ class VinaDocker:
         self,
         ligand_path: str,
         smiles: str = "",
-        name: Optional[str] = None,
+        name: str | None = None,
     ) -> DockingResult:
         """Dock a ligand from a file.
 
@@ -390,7 +388,7 @@ class VinaDocker:
             all_affinities=affinities,
         )
 
-    def _parse_vina_output(self, log_path: str) -> List[float]:
+    def _parse_vina_output(self, log_path: str) -> list[float]:
         """Parse Vina log file for binding affinities.
 
         Args:
@@ -402,7 +400,7 @@ class VinaDocker:
         affinities = []
 
         try:
-            with open(log_path, "r") as f:
+            with open(log_path) as f:
                 for line in f:
                     line = line.strip()
                     if line and line[0].isdigit():
@@ -419,8 +417,8 @@ class VinaDocker:
 
     def dock_batch(
         self,
-        smiles_list: List[str],
-        names: Optional[List[str]] = None,
+        smiles_list: list[str],
+        names: list[str] | None = None,
         progress: bool = True,
     ) -> pd.DataFrame:
         """Dock multiple molecules.
@@ -442,11 +440,13 @@ class VinaDocker:
             try:
                 from tqdm import tqdm
 
-                iterator = tqdm(zip(smiles_list, names), total=len(smiles_list), desc="Docking")
+                iterator = tqdm(
+                    zip(smiles_list, names, strict=False), total=len(smiles_list), desc="Docking"
+                )
             except ImportError:
-                iterator = zip(smiles_list, names)
+                iterator = zip(smiles_list, names, strict=False)
         else:
-            iterator = zip(smiles_list, names)
+            iterator = zip(smiles_list, names, strict=False)
 
         for smiles, name in iterator:
             try:
@@ -470,7 +470,7 @@ class VinaDocker:
         pdb_path: str,
         ligand_name: str = "LIG",
         padding: float = 5.0,
-    ) -> Tuple[Tuple[float, float, float], Tuple[float, float, float]]:
+    ) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
         """Calculate docking box from co-crystallized ligand.
 
         Args:
@@ -483,7 +483,7 @@ class VinaDocker:
         """
         coords = []
 
-        with open(pdb_path, "r") as f:
+        with open(pdb_path) as f:
             for line in f:
                 if line.startswith(("ATOM", "HETATM")):
                     resname = line[17:20].strip()
@@ -519,10 +519,10 @@ def run_docking_pipeline(
     receptor_pdb: str,
     smiles_csv: str,
     output_csv: str,
-    center: Tuple[float, float, float],
-    size: Tuple[float, float, float] = (25, 25, 25),
+    center: tuple[float, float, float],
+    size: tuple[float, float, float] = (25, 25, 25),
     smiles_col: str = "smiles",
-    name_col: Optional[str] = None,
+    name_col: str | None = None,
     exhaustiveness: int = 8,
 ) -> pd.DataFrame:
     """Run complete docking pipeline.

@@ -4,9 +4,7 @@ This module handles downloading and preprocessing TB inhibitor data
 from ChEMBL database for QSAR modeling.
 """
 
-import os
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -128,7 +126,7 @@ class ChEMBLLoader:
         except Exception:
             return False
 
-    def standardize_smiles(self, smiles: str) -> Optional[str]:
+    def standardize_smiles(self, smiles: str) -> str | None:
         """Standardize SMILES using RDKit.
 
         Applies:
@@ -177,7 +175,7 @@ class ChEMBLLoader:
     def preprocess(
         self,
         df: pd.DataFrame,
-        activity_types: Optional[List[str]] = None,
+        activity_types: list[str] | None = None,
         remove_duplicates: bool = True,
     ) -> pd.DataFrame:
         """Preprocess ChEMBL data for QSAR modeling.
@@ -322,7 +320,7 @@ class ChEMBLLoader:
 
         return pd.read_csv(path)
 
-    def get_statistics(self, df: pd.DataFrame) -> Dict[str, Union[int, float]]:
+    def get_statistics(self, df: pd.DataFrame) -> dict[str, int | float]:
         """Calculate dataset statistics.
 
         Args:

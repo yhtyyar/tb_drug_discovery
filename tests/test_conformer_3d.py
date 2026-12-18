@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-
 from src.data.conformer_generator import (
     ConformerConfig,
     Descriptor3DCalculator,

@@ -19,11 +19,11 @@ References:
     Guo et al. (2017) — On Calibration of Modern Neural Networks
 """
 
-from typing import Literal, Optional
+from typing import Literal
 
 import numpy as np
 from loguru import logger
-from sklearn.calibration import CalibratedClassifierCV, calibration_curve
+from sklearn.calibration import calibration_curve
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 

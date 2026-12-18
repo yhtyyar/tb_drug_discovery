@@ -4,17 +4,15 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-
 from src.generation.bayesian_optimizer import (
-    BOLSConfig,
     BayesianLatentOptimizer,
+    BOLSConfig,
     GaussianProcess,
     ei_acquisition,
     pi_acquisition,
     ucb_acquisition,
 )
-from src.generation.conditional_vae import CVAEConfig, ConditionalVAE
-
+from src.generation.conditional_vae import ConditionalVAE, CVAEConfig
 
 # ---------------------------------------------------------------------------
 # GaussianProcess
@@ -47,7 +45,7 @@ class TestGaussianProcess:
 
     def test_predict_without_fit(self, gp: GaussianProcess) -> None:
         X = np.random.rand(3, 4).astype(np.float32)
-        mu, var = gp.predict(X)
+        mu, _var = gp.predict(X)
         assert mu.shape == (3,)
 
     def test_hyperparams_optimize(self) -> None:

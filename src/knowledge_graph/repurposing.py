@@ -12,11 +12,10 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-import numpy as np
 import pandas as pd
 
+from .embeddings import RotatEEmbedding, TransEEmbedding
 from .graph import EntityType, KnowledgeGraph, RelationType
-from .embeddings import TransEEmbedding, RotatEEmbedding
 
 logger = logging.getLogger(__name__)
 

@@ -4,7 +4,8 @@ This module provides robust cross-validation with proper handling
 of molecular data and comprehensive metric reporting.
 """
 
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -23,7 +24,7 @@ def cross_validate_model(
     stratify: bool = True,
     random_seed: int = 42,
     return_predictions: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Perform k-fold cross-validation with detailed metrics.
 
     Args:
@@ -57,7 +58,7 @@ def cross_validate_model(
         kfold = KFold(n_splits=n_folds, shuffle=True, random_state=random_seed)
 
     # Storage for results
-    fold_metrics: List[Dict[str, float]] = []
+    fold_metrics: list[dict[str, float]] = []
     all_predictions = np.zeros(len(y))
     all_probabilities = np.zeros(len(y)) if task == "classification" else None
 
@@ -94,10 +95,10 @@ def cross_validate_model(
         logger.debug(f"Fold {fold_idx + 1}: {metrics}")
 
     # Aggregate results
-    results: Dict[str, Any] = {}
+    results: dict[str, Any] = {}
 
     # Calculate mean and std for each metric
-    metric_names = [k for k in fold_metrics[0].keys() if k != "fold" and not k.startswith("n_")]
+    metric_names = [k for k in fold_metrics[0] if k != "fold" and not k.startswith("n_")]
 
     for metric in metric_names:
         values = [fm[metric] for fm in fold_metrics]
@@ -140,12 +141,12 @@ def nested_cross_validation(
     model_factory: Callable,
     X: np.ndarray,
     y: np.ndarray,
-    param_grid: Dict[str, List[Any]],
+    param_grid: dict[str, list[Any]],
     outer_folds: int = 5,
     inner_folds: int = 3,
     task: str = "regression",
     random_seed: int = 42,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Nested cross-validation for unbiased model evaluation.
 
     Outer loop: Estimates generalization performance
@@ -227,7 +228,7 @@ def nested_cross_validation(
     }
 
     # Calculate mean/std
-    for metric in fold_results[0].keys():
+    for metric in fold_results[0]:
         if not metric.startswith("n_"):
             values = [fr[metric] for fr in fold_results]
             results[f"{metric}_mean"] = float(np.mean(values))
@@ -240,7 +241,7 @@ def learning_curve_analysis(
     model: Any,
     X: np.ndarray,
     y: np.ndarray,
-    train_sizes: Optional[List[float]] = None,
+    train_sizes: list[float] | None = None,
     n_folds: int = 5,
     task: str = "regression",
     random_seed: int = 42,

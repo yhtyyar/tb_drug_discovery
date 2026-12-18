@@ -20,7 +20,7 @@ REINVENTFinetuner : prior-model KL constraint + policy gradient
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -32,12 +32,51 @@ logger = logging.getLogger(__name__)
 # Vocabulary helpers (shared with existing VAE)
 # ---------------------------------------------------------------------------
 
-SMILES_CHARSET = (
-    "PAD SOS EOS UNK C N O S F Cl Br I P c n o s ( ) [ ] = # + - . @ / \\ 1 2 3 4 5 6 7 8 9 0 H"
-).split()
+SMILES_CHARSET = [
+    "PAD",
+    "SOS",
+    "EOS",
+    "UNK",
+    "C",
+    "N",
+    "O",
+    "S",
+    "F",
+    "Cl",
+    "Br",
+    "I",
+    "P",
+    "c",
+    "n",
+    "o",
+    "s",
+    "(",
+    ")",
+    "[",
+    "]",
+    "=",
+    "#",
+    "+",
+    "-",
+    ".",
+    "@",
+    "/",
+    "\\",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "0",
+    "H",
+]
 
 CHAR2IDX = {c: i for i, c in enumerate(SMILES_CHARSET)}
-IDX2CHAR = {i: c for i, c in enumerate(SMILES_CHARSET)}
+IDX2CHAR = dict(enumerate(SMILES_CHARSET))
 PAD_IDX = CHAR2IDX["PAD"]
 SOS_IDX = CHAR2IDX["SOS"]
 EOS_IDX = CHAR2IDX["EOS"]
@@ -299,7 +338,7 @@ class ConditionalVAE:
         self,
         smiles_list: list[str],
         conditions: NDArray | None = None,
-    ) -> "ConditionalVAE":
+    ) -> ConditionalVAE:
         """Train the CVAE. Falls back to stub if torch is unavailable."""
         if self._has_torch:
             self._torch_fit(smiles_list, conditions)
@@ -331,7 +370,7 @@ class ConditionalVAE:
         joblib.dump(self, path)
 
     @classmethod
-    def load(cls, path: str) -> "ConditionalVAE":
+    def load(cls, path: str) -> ConditionalVAE:
         import joblib
 
         return joblib.load(path)
@@ -476,7 +515,7 @@ try:
             self.fc_out = nn.Linear(cfg.hidden_dim, cfg.vocab_size)
             self.dropout = nn.Dropout(cfg.dropout)
 
-        def encode(self, x: "torch.Tensor", c: "torch.Tensor"):
+        def encode(self, x: torch.Tensor, c: torch.Tensor):
             emb = self.dropout(self.embed(x))
             _, h = self.encoder_rnn(emb)
             h = torch.cat([h[0], h[1]], dim=1)

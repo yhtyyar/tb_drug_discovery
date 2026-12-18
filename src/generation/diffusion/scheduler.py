@@ -10,11 +10,9 @@ Schedulers:
 """
 
 from abc import ABC, abstractmethod
-from typing import Optional, Tuple
 
 import numpy as np
 import torch
-import torch.nn as nn
 from loguru import logger
 
 
@@ -37,7 +35,7 @@ class NoiseScheduler(ABC):
         num_timesteps: int = 1000,
         beta_start: float = 1e-4,
         beta_end: float = 0.02,
-        device: Optional[torch.device] = None,
+        device: torch.device | None = None,
     ):
         self.num_timesteps = num_timesteps
         self.beta_start = beta_start
@@ -235,7 +233,7 @@ class CosineScheduler(NoiseScheduler):
         self,
         num_timesteps: int = 1000,
         s: float = 0.008,
-        device: Optional[torch.device] = None,
+        device: torch.device | None = None,
     ):
         self.s = s
         super().__init__(
@@ -276,7 +274,7 @@ class SigmoidScheduler(NoiseScheduler):
         beta_end: float = 0.02,
         sigmoid_start: float = -3,
         sigmoid_end: float = 3,
-        device: Optional[torch.device] = None,
+        device: torch.device | None = None,
     ):
         self.sigmoid_start = sigmoid_start
         self.sigmoid_end = sigmoid_end

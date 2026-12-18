@@ -16,7 +16,7 @@ full cheminformatics stack).
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -219,7 +219,7 @@ def compute_e3fp_fingerprint(
     """
     try:
         from rdkit import Chem
-        from rdkit.Chem import AllChem, rdMolDescriptors
+        from rdkit.Chem import AllChem
 
         conf = mol.GetConformer(conf_id)
         positions = conf.GetPositions()

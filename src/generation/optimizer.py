@@ -14,9 +14,8 @@ Example:
     >>> smiles = vae.decode(optimized_z)
 """
 
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from collections.abc import Callable
 
-import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -24,7 +23,7 @@ from loguru import logger
 
 try:
     from rdkit import Chem
-    from rdkit.Chem import QED, Descriptors, Crippen
+    from rdkit.Chem import QED, Crippen, Descriptors
 
     HAS_RDKIT = True
 except ImportError:
@@ -76,7 +75,7 @@ class PropertyPredictor(nn.Module):
         y: torch.Tensor,
         epochs: int = 100,
         lr: float = 1e-3,
-    ) -> Dict:
+    ) -> dict:
         """Train predictor on latent-property pairs.
 
         Args:
@@ -93,7 +92,7 @@ class PropertyPredictor(nn.Module):
 
         history = {"loss": []}
 
-        for epoch in range(epochs):
+        for _epoch in range(epochs):
             self.train()
             optimizer.zero_grad()
 
@@ -129,9 +128,9 @@ class LatentOptimizer:
     def __init__(
         self,
         vae: nn.Module,
-        property_fn: Optional[Callable] = None,
-        property_predictor: Optional[PropertyPredictor] = None,
-        device: Optional[torch.device] = None,
+        property_fn: Callable | None = None,
+        property_predictor: PropertyPredictor | None = None,
+        device: torch.device | None = None,
     ):
         self.vae = vae
         self.property_fn = property_fn
@@ -150,7 +149,7 @@ class LatentOptimizer:
         num_steps: int = 100,
         lr: float = 0.1,
         constraint_weight: float = 0.1,
-    ) -> Tuple[torch.Tensor, float]:
+    ) -> tuple[torch.Tensor, float]:
         """Optimize latent vector using gradient descent.
 
         Requires a differentiable property predictor.
@@ -174,7 +173,7 @@ class LatentOptimizer:
         best_z = z.clone()
         best_score = float("-inf")
 
-        for step in range(num_steps):
+        for _step in range(num_steps):
             optimizer.zero_grad()
 
             # Property prediction
@@ -201,13 +200,13 @@ class LatentOptimizer:
 
     def evolutionary_optimization(
         self,
-        z_init: Optional[torch.Tensor] = None,
+        z_init: torch.Tensor | None = None,
         population_size: int = 100,
         num_generations: int = 50,
         mutation_rate: float = 0.1,
         elite_ratio: float = 0.1,
         tokenizer=None,
-    ) -> Tuple[torch.Tensor, float, List[str]]:
+    ) -> tuple[torch.Tensor, float, list[str]]:
         """Optimize using evolutionary strategies.
 
         Uses the actual property function for evaluation.
@@ -323,7 +322,7 @@ class LatentOptimizer:
         num_iterations: int = 50,
         num_initial: int = 10,
         tokenizer=None,
-    ) -> Tuple[torch.Tensor, float, List[str]]:
+    ) -> tuple[torch.Tensor, float, list[str]]:
         """Bayesian optimization in latent space.
 
         Uses Gaussian Process surrogate model with Expected Improvement.
@@ -346,7 +345,7 @@ class LatentOptimizer:
         best_score = y.max().item()
         history = [best_score]
 
-        for i in range(num_iterations):
+        for _i in range(num_iterations):
             # Fit simple surrogate (linear for simplicity)
             # In practice, use GPyTorch or BoTorch
 
@@ -398,7 +397,7 @@ def qed_score(smiles: str) -> float:
         if mol is None:
             return 0.0
         return QED.qed(mol)
-    except:
+    except Exception:
         return 0.0
 
 
@@ -421,7 +420,7 @@ def logp_score(smiles: str) -> float:
         logp = Crippen.MolLogP(mol)
         # Normalize: ideal LogP is ~2-3
         return max(0, min(1, 1 - abs(logp - 2.5) / 5))
-    except:
+    except Exception:
         return 0.0
 
 
@@ -447,7 +446,7 @@ def penalized_logp(smiles: str) -> float:
         cycle_penalty = calculate_cycle_penalty(mol)
 
         return logp - sa_score - cycle_penalty
-    except:
+    except Exception:
         return -10.0
 
 
@@ -458,7 +457,7 @@ def calculate_sa_score(mol) -> float:
 
         # Simplified SA score
         return rdMolDescriptors.CalcNumRotatableBonds(mol) * 0.1
-    except:
+    except Exception:
         return 0.0
 
 
@@ -468,14 +467,14 @@ def calculate_cycle_penalty(mol) -> float:
         ring_info = mol.GetRingInfo()
         max_ring_size = max([len(r) for r in ring_info.AtomRings()] or [0])
         return max(0, max_ring_size - 6)
-    except:
+    except Exception:
         return 0.0
 
 
 def combined_score(
     smiles: str,
-    activity_predictor: Optional[Callable] = None,
-    weights: Dict[str, float] = None,
+    activity_predictor: Callable | None = None,
+    weights: dict[str, float] = None,
 ) -> float:
     """Calculate combined multi-objective score.
 
@@ -506,7 +505,7 @@ def combined_score(
     if activity_predictor is not None:
         try:
             scores["activity"] = activity_predictor(smiles)
-        except:
+        except Exception:
             scores["activity"] = 0.0
     else:
         scores["activity"] = 0.5

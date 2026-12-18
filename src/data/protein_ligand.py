@@ -101,20 +101,9 @@ def compute_ligand_pharmacophore(smiles: str) -> dict[str, int | float]:
 
 
 def _zero_pharmacophore() -> dict[str, int | float]:
-    return {
-        k: 0
-        for k in [
-            "n_hba",
-            "n_hbd",
-            "n_aromatic",
-            "n_rings",
-            "n_rot_bonds",
-            "mw",
-            "logp",
-            "tpsa",
-            "qed",
-        ]
-    }
+    return dict.fromkeys(
+        ["n_hba", "n_hbd", "n_aromatic", "n_rings", "n_rot_bonds", "mw", "logp", "tpsa", "qed"], 0
+    )
 
 
 def _safe_qed(mol: Any) -> float:

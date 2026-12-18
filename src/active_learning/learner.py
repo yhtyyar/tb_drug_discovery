@@ -8,7 +8,8 @@ Example:
     >>> learner.run(X_pool, n_iterations=10, batch_size=20)
 """
 
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 from loguru import logger
@@ -42,19 +43,19 @@ class ActiveLearner:
     def __init__(
         self,
         model: Any,
-        strategy: Optional[ActiveLearningStrategy] = None,
-        oracle: Optional[Callable] = None,
+        strategy: ActiveLearningStrategy | None = None,
+        oracle: Callable | None = None,
     ):
         self.model = model
         self.strategy = strategy or UncertaintySampling(model)
         self.oracle = oracle
 
         # Training data
-        self.X_train: Optional[np.ndarray] = None
-        self.y_train: Optional[np.ndarray] = None
+        self.X_train: np.ndarray | None = None
+        self.y_train: np.ndarray | None = None
 
         # History
-        self.history: Dict[str, List] = {
+        self.history: dict[str, list] = {
             "n_samples": [],
             "selected_indices": [],
             "metrics": [],
@@ -84,10 +85,10 @@ class ActiveLearner:
         X_pool: np.ndarray,
         n_iterations: int = 10,
         batch_size: int = 10,
-        X_test: Optional[np.ndarray] = None,
-        y_test: Optional[np.ndarray] = None,
-        callback: Optional[Callable] = None,
-    ) -> Dict[str, List]:
+        X_test: np.ndarray | None = None,
+        y_test: np.ndarray | None = None,
+        callback: Callable | None = None,
+    ) -> dict[str, list]:
         """Run active learning loop.
 
         Args:
@@ -161,9 +162,9 @@ class ActiveLearner:
 
         return self.history
 
-    def _evaluate(self, X_test: np.ndarray, y_test: np.ndarray) -> Dict[str, float]:
+    def _evaluate(self, X_test: np.ndarray, y_test: np.ndarray) -> dict[str, float]:
         """Evaluate model on test set."""
-        from sklearn.metrics import roc_auc_score, r2_score, accuracy_score
+        from sklearn.metrics import accuracy_score, r2_score, roc_auc_score
 
         y_pred = self.model.predict(X_test)
 
@@ -189,7 +190,7 @@ class ActiveLearner:
         self,
         X_pool: np.ndarray,
         batch_size: int = 10,
-    ) -> Tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Select next batch without running full loop.
 
         Args:
@@ -227,7 +228,7 @@ class ActiveLearner:
 
         logger.info(f"Added {len(X_new)} samples. Total: {len(self.X_train)}")
 
-    def get_learning_curve(self) -> Tuple[List[int], List[float]]:
+    def get_learning_curve(self) -> tuple[list[int], list[float]]:
         """Get learning curve from history.
 
         Returns:
@@ -240,7 +241,7 @@ class ActiveLearner:
         if not metrics_list or not metrics_list[0]:
             return n_samples, []
 
-        metric_key = list(metrics_list[0].keys())[0]
+        metric_key = next(iter(metrics_list[0].keys()))
         values = [m.get(metric_key, 0) for m in metrics_list]
 
         return n_samples, values
@@ -329,7 +330,7 @@ def run_active_learning_experiment(
     n_iterations: int = 10,
     batch_size: int = 10,
     seed: int = 42,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Run complete active learning experiment.
 
     Args:

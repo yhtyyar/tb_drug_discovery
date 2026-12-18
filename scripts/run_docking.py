@@ -26,8 +26,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import pandas as pd
 from loguru import logger
-
-from src.docking.protein_prep import ProteinPreparator, prepare_tb_target, TB_TARGETS
+from src.docking.protein_prep import TB_TARGETS, ProteinPreparator, prepare_tb_target
 from src.docking.vina_docker import VinaDocker
 from src.utils.logger import setup_logger
 
@@ -41,12 +40,12 @@ def parse_args():
 Examples:
     # Dock against InhA (automatic setup)
     python scripts/run_docking.py --target InhA --compounds compounds.csv
-    
+
     # Custom receptor with specified binding site
     python scripts/run_docking.py --receptor receptor.pdb \\
         --center 10.5 20.3 15.7 --size 25 25 25 \\
         --compounds compounds.csv
-    
+
     # High exhaustiveness for final results
     python scripts/run_docking.py --target InhA --compounds compounds.csv \\
         --exhaustiveness 32 --num-modes 20

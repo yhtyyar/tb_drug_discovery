@@ -7,20 +7,18 @@ Tests cover:
 """
 
 import pytest
-import numpy as np
 import torch
-
-from src.generation.diffusion.scheduler import (
-    LinearScheduler,
-    CosineScheduler,
-    SigmoidScheduler,
-    get_scheduler,
-)
 from src.generation.diffusion.mol_diffusion import (
+    DenoisingNetwork,
     DiffusionConfig,
     MolecularDiffusion,
-    DenoisingNetwork,
     SinusoidalPositionEmbedding,
+)
+from src.generation.diffusion.scheduler import (
+    CosineScheduler,
+    LinearScheduler,
+    SigmoidScheduler,
+    get_scheduler,
 )
 
 

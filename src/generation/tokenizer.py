@@ -17,11 +17,9 @@ Example:
 """
 
 import re
-from typing import Dict, List, Optional, Set, Tuple
 
 import numpy as np
 from loguru import logger
-
 
 # Regex pattern for SMILES tokenization (handles multi-character atoms)
 SMILES_REGEX = r"(\[[^\]]+]|Br?|Cl?|N|O|S|P|F|I|b|c|n|o|s|p|\(|\)|\.|=|#|-|\+|\\|\/|:|~|@|\?|>|\*|\$|\%[0-9]{2}|[0-9])"
@@ -116,7 +114,7 @@ class SmilesTokenizer:
 
     def __init__(
         self,
-        vocab: Optional[Dict[str, int]] = None,
+        vocab: dict[str, int] | None = None,
         max_length: int = 120,
     ):
         self.max_length = max_length
@@ -140,7 +138,7 @@ class SmilesTokenizer:
         """Get vocabulary size."""
         return len(self.vocab)
 
-    def tokenize(self, smiles: str) -> List[str]:
+    def tokenize(self, smiles: str) -> list[str]:
         """Tokenize SMILES string into tokens.
 
         Args:
@@ -152,7 +150,7 @@ class SmilesTokenizer:
         tokens = self.regex.findall(smiles)
         return tokens
 
-    def fit(self, smiles_list: List[str], min_freq: int = 1) -> "SmilesTokenizer":
+    def fit(self, smiles_list: list[str], min_freq: int = 1) -> "SmilesTokenizer":
         """Build vocabulary from SMILES list.
 
         Args:
@@ -184,7 +182,7 @@ class SmilesTokenizer:
         smiles: str,
         add_special: bool = True,
         pad: bool = True,
-    ) -> List[int]:
+    ) -> list[int]:
         """Encode SMILES to sequence of indices.
 
         Args:
@@ -202,11 +200,11 @@ class SmilesTokenizer:
 
         # Add special tokens
         if add_special:
-            indices = [self.START_IDX] + indices + [self.END_IDX]
+            indices = [self.START_IDX, *indices, self.END_IDX]
 
         # Truncate if too long
         if len(indices) > self.max_length:
-            indices = indices[: self.max_length - 1] + [self.END_IDX]
+            indices = [*indices[: self.max_length - 1], self.END_IDX]
 
         # Pad
         if pad:
@@ -216,7 +214,7 @@ class SmilesTokenizer:
 
     def decode(
         self,
-        indices: List[int],
+        indices: list[int],
         remove_special: bool = True,
     ) -> str:
         """Decode sequence of indices to SMILES.
@@ -242,7 +240,7 @@ class SmilesTokenizer:
 
     def batch_encode(
         self,
-        smiles_list: List[str],
+        smiles_list: list[str],
         add_special: bool = True,
     ) -> np.ndarray:
         """Encode batch of SMILES.
@@ -261,7 +259,7 @@ class SmilesTokenizer:
         self,
         indices_batch: np.ndarray,
         remove_special: bool = True,
-    ) -> List[str]:
+    ) -> list[str]:
         """Decode batch of sequences.
 
         Args:
@@ -293,7 +291,7 @@ class SmilesTokenizer:
         """Load tokenizer from file."""
         import json
 
-        with open(path, "r") as f:
+        with open(path) as f:
             data = json.load(f)
 
         tokenizer = cls(vocab=data["vocab"], max_length=data["max_length"])
@@ -302,7 +300,7 @@ class SmilesTokenizer:
 
 
 def create_vocabulary(
-    smiles_list: List[str],
+    smiles_list: list[str],
     min_freq: int = 1,
     max_length: int = 120,
 ) -> SmilesTokenizer:
@@ -321,7 +319,7 @@ def create_vocabulary(
     return tokenizer
 
 
-def get_smiles_statistics(smiles_list: List[str]) -> Dict:
+def get_smiles_statistics(smiles_list: list[str]) -> dict:
     """Get statistics about SMILES dataset.
 
     Args:

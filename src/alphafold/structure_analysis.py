@@ -9,18 +9,18 @@ Example:
     >>> rmsd = analyzer.compare_structures(reference_pdb)
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 import numpy as np
 from loguru import logger
 
 try:
-    from Bio.PDB import PDBParser, Superimposer, NeighborSearch
-    from Bio.PDB.Structure import Structure
-    from Bio.PDB.Residue import Residue
+    from Bio.PDB import NeighborSearch, PDBParser, Superimposer
     from Bio.PDB.Atom import Atom
+    from Bio.PDB.Residue import Residue
+    from Bio.PDB.Structure import Structure
 
     HAS_BIOPYTHON = True
 except ImportError:
@@ -40,18 +40,20 @@ class BindingSite:
         pocket_type: Type of pocket (catalytic, allosteric, etc.).
     """
 
-    center: Tuple[float, float, float]
-    residues: List[int]
-    residue_names: List[str]
+    center: tuple[float, float, float]
+    residues: list[int]
+    residue_names: list[str]
     volume: float = 0.0
     druggability_score: float = 0.0
     pocket_type: str = "unknown"
 
     def get_residue_string(self) -> str:
         """Get comma-separated residue list."""
-        return ", ".join(f"{name}{idx}" for name, idx in zip(self.residue_names, self.residues))
+        return ", ".join(
+            f"{name}{idx}" for name, idx in zip(self.residue_names, self.residues, strict=False)
+        )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary."""
         return {
             "center": list(self.center),
@@ -75,7 +77,7 @@ class StructureQuality:
     """
 
     mean_plddt: float
-    low_confidence_regions: List[Tuple[int, int]]
+    low_confidence_regions: list[tuple[int, int]]
     clash_score: float = 0.0
     ramachandran_outliers: float = 0.0
 
@@ -106,7 +108,7 @@ class StructureAnalyzer:
     def __init__(
         self,
         pdb_string: str,
-        plddt_scores: Optional[List[float]] = None,
+        plddt_scores: list[float] | None = None,
     ):
         self.pdb_string = pdb_string
         self.plddt_scores = plddt_scores or []
@@ -118,7 +120,7 @@ class StructureAnalyzer:
         self._atoms = None
         self._residues = None
 
-    def _parse_pdb(self, pdb_string: str) -> Optional[Structure]:
+    def _parse_pdb(self, pdb_string: str) -> Structure | None:
         """Parse PDB string into structure object."""
         import io
 
@@ -132,14 +134,14 @@ class StructureAnalyzer:
             return None
 
     @property
-    def atoms(self) -> List[Any]:
+    def atoms(self) -> list[Any]:
         """Get all atoms in structure."""
         if self._atoms is None and self.structure is not None:
             self._atoms = list(self.structure.get_atoms())
         return self._atoms or []
 
     @property
-    def residues(self) -> List[Any]:
+    def residues(self) -> list[Any]:
         """Get all residues in structure."""
         if self._residues is None and self.structure is not None:
             self._residues = list(self.structure.get_residues())
@@ -150,7 +152,7 @@ class StructureAnalyzer:
         min_size: int = 10,
         probe_radius: float = 1.4,
         grid_spacing: float = 1.0,
-    ) -> List[BindingSite]:
+    ) -> list[BindingSite]:
         """Find potential binding sites in the structure.
 
         Uses a grid-based algorithm to identify cavities and pockets
@@ -220,7 +222,7 @@ class StructureAnalyzer:
         coords: np.ndarray,
         probe_radius: float,
         grid_spacing: float,
-    ) -> List[Tuple[np.ndarray, List[int]]]:
+    ) -> list[tuple[np.ndarray, list[int]]]:
         """Detect cavities using simplified grid-based approach."""
         # Find bounding box
         min_coords = coords.min(axis=0) - 5
@@ -281,7 +283,7 @@ class StructureAnalyzer:
 
         return sites
 
-    def _estimate_druggability(self, residue_indices: List[int]) -> float:
+    def _estimate_druggability(self, residue_indices: list[int]) -> float:
         """Estimate druggability score based on residue composition."""
         if not self.residues:
             return 0.5
@@ -431,7 +433,7 @@ class StructureAnalyzer:
 
         return contact_map
 
-    def get_secondary_structure(self) -> Dict[str, List[Tuple[int, int]]]:
+    def get_secondary_structure(self) -> dict[str, list[tuple[int, int]]]:
         """Identify secondary structure elements.
 
         Returns:

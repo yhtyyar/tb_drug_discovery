@@ -17,9 +17,9 @@ Example:
     >>> molecules = model.generate(num_samples=100, condition=target_activity)
 """
 
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import torch
@@ -28,8 +28,8 @@ import torch.nn.functional as F
 from loguru import logger
 from tqdm import tqdm
 
-from .scheduler import NoiseScheduler, CosineScheduler, get_scheduler
-from .sampler import DDPMSampler, DDIMSampler, get_sampler
+from .sampler import get_sampler
+from .scheduler import get_scheduler
 
 
 @dataclass
@@ -101,7 +101,7 @@ class MLPBlock(nn.Module):
         dim: int,
         hidden_dim: int,
         dropout: float = 0.1,
-        time_emb_dim: Optional[int] = None,
+        time_emb_dim: int | None = None,
     ):
         super().__init__()
 
@@ -122,7 +122,7 @@ class MLPBlock(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        time_emb: Optional[torch.Tensor] = None,
+        time_emb: torch.Tensor | None = None,
     ) -> torch.Tensor:
         h = self.norm1(x)
 
@@ -201,8 +201,8 @@ class DenoisingNetwork(nn.Module):
         self,
         x: torch.Tensor,
         timesteps: torch.Tensor,
-        condition: Optional[torch.Tensor] = None,
-        self_condition: Optional[torch.Tensor] = None,
+        condition: torch.Tensor | None = None,
+        self_condition: torch.Tensor | None = None,
     ) -> torch.Tensor:
         """Predict noise (or x0/velocity) from noisy input.
 
@@ -307,7 +307,7 @@ class MolecularDiffusion(nn.Module):
     def __init__(
         self,
         config: DiffusionConfig,
-        vae: Optional[nn.Module] = None,
+        vae: nn.Module | None = None,
     ):
         super().__init__()
 
@@ -334,9 +334,9 @@ class MolecularDiffusion(nn.Module):
     def compute_loss(
         self,
         x: torch.Tensor,
-        condition: Optional[torch.Tensor] = None,
-        noise: Optional[torch.Tensor] = None,
-    ) -> Dict[str, torch.Tensor]:
+        condition: torch.Tensor | None = None,
+        noise: torch.Tensor | None = None,
+    ) -> dict[str, torch.Tensor]:
         """Compute training loss.
 
         Args:
@@ -394,12 +394,12 @@ class MolecularDiffusion(nn.Module):
     def generate(
         self,
         num_samples: int,
-        condition: Optional[torch.Tensor] = None,
-        guidance_scale: Optional[float] = None,
-        num_inference_steps: Optional[int] = None,
-        sampler_type: Optional[str] = None,
+        condition: torch.Tensor | None = None,
+        guidance_scale: float | None = None,
+        num_inference_steps: int | None = None,
+        sampler_type: str | None = None,
         return_trajectory: bool = False,
-    ) -> Union[torch.Tensor, Tuple[torch.Tensor, List[torch.Tensor]]]:
+    ) -> torch.Tensor | tuple[torch.Tensor, list[torch.Tensor]]:
         """Generate molecular latent vectors.
 
         Args:
@@ -462,7 +462,7 @@ class MolecularDiffusion(nn.Module):
 
     def _forward_with_cfg(
         self,
-        condition: Optional[torch.Tensor],
+        condition: torch.Tensor | None,
         guidance_scale: float,
     ) -> Callable:
         """Create forward function with classifier-free guidance."""
@@ -485,7 +485,7 @@ class MolecularDiffusion(nn.Module):
 
         return forward_fn
 
-    def decode_latents(self, z: torch.Tensor) -> List[str]:
+    def decode_latents(self, z: torch.Tensor) -> list[str]:
         """Decode latent vectors to SMILES using VAE.
 
         Args:
@@ -530,7 +530,7 @@ class MolecularDiffusion(nn.Module):
         logger.info(f"Saved diffusion model to {path}")
 
     @classmethod
-    def load(cls, path: str, device: Optional[torch.device] = None) -> "MolecularDiffusion":
+    def load(cls, path: str, device: torch.device | None = None) -> "MolecularDiffusion":
         """Load model from checkpoint."""
         if device is None:
             device = torch.device("cpu")
@@ -552,11 +552,11 @@ class MolecularDiffusion(nn.Module):
 def train_diffusion_model(
     model: MolecularDiffusion,
     train_loader: torch.utils.data.DataLoader,
-    val_loader: Optional[torch.utils.data.DataLoader] = None,
+    val_loader: torch.utils.data.DataLoader | None = None,
     epochs: int = 100,
     save_dir: str = "models/diffusion",
     use_ema: bool = True,
-) -> Dict[str, List[float]]:
+) -> dict[str, list[float]]:
     """Train diffusion model.
 
     Args:

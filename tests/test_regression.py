@@ -160,8 +160,9 @@ class TestCVStability:
     """CV std must remain low — high variance signals overfitting or data issues."""
 
     def test_regression_cv_std_stable(self):
-        from evaluation.cross_validation import cross_validate_model
         from sklearn.ensemble import RandomForestRegressor
+
+        from evaluation.cross_validation import cross_validate_model
 
         X, y = make_regression_dataset()
         model = RandomForestRegressor(n_estimators=50, random_state=42)
@@ -172,8 +173,9 @@ class TestCVStability:
         )
 
     def test_classification_cv_std_stable(self):
-        from evaluation.cross_validation import cross_validate_model
         from sklearn.ensemble import RandomForestClassifier
+
+        from evaluation.cross_validation import cross_validate_model
 
         X, y = make_classification_dataset()
         model = RandomForestClassifier(n_estimators=50, random_state=42)

@@ -9,9 +9,7 @@ Tests cover:
 
 import os
 import tempfile
-from unittest.mock import MagicMock, patch
 
-import numpy as np
 import pytest
 import torch
 
@@ -22,7 +20,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 try:
-    from torch_geometric.data import Data, Batch
+    from torch_geometric.data import Batch, Data
     from torch_geometric.loader import DataLoader
 
     HAS_TORCH_GEOMETRIC = True
@@ -398,7 +396,7 @@ class TestDataLoaders:
         """Test DataLoader creation."""
         from src.gnn.featurizer import create_data_loaders
 
-        train_loader, val_loader, test_loader, featurizer = create_data_loaders(
+        train_loader, _val_loader, _test_loader, featurizer = create_data_loaders(
             sample_smiles,
             sample_targets,
             train_ratio=0.6,

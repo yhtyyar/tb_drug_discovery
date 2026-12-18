@@ -9,20 +9,18 @@ Example:
     >>> metrics = generator.evaluate(molecules)
 """
 
-from typing import Callable, Dict, List, Optional, Tuple, Union
 from pathlib import Path
-import json
 
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from torch.utils.data import DataLoader, TensorDataset
 from loguru import logger
+from torch.utils.data import DataLoader, TensorDataset
 
 try:
     from rdkit import Chem
-    from rdkit.Chem import QED, Descriptors, AllChem
+    from rdkit.Chem import QED, AllChem, Descriptors
     from rdkit.Chem.Scaffolds import MurckoScaffold
 
     HAS_RDKIT = True
@@ -52,7 +50,7 @@ def validate_smiles(smiles: str) -> bool:
         return False
 
 
-def calculate_properties(smiles: str) -> Dict:
+def calculate_properties(smiles: str) -> dict:
     """Calculate molecular properties.
 
     Args:
@@ -88,7 +86,7 @@ def calculate_properties(smiles: str) -> Dict:
         return {"valid": False, "error": str(e)}
 
 
-def get_scaffold(smiles: str) -> Optional[str]:
+def get_scaffold(smiles: str) -> str | None:
     """Extract Murcko scaffold from molecule.
 
     Args:
@@ -106,7 +104,7 @@ def get_scaffold(smiles: str) -> Optional[str]:
             return None
         scaffold = MurckoScaffold.GetScaffoldForMol(mol)
         return Chem.MolToSmiles(scaffold)
-    except:
+    except Exception:
         return None
 
 
@@ -131,8 +129,8 @@ class MoleculeGenerator:
     def __init__(
         self,
         tokenizer,
-        vae: Optional[nn.Module] = None,
-        device: Optional[torch.device] = None,
+        vae: nn.Module | None = None,
+        device: torch.device | None = None,
     ):
         self.tokenizer = tokenizer
 
@@ -156,7 +154,7 @@ class MoleculeGenerator:
 
     def train(
         self,
-        smiles_list: List[str],
+        smiles_list: list[str],
         epochs: int = 50,
         batch_size: int = 64,
         learning_rate: float = 1e-3,
@@ -165,9 +163,9 @@ class MoleculeGenerator:
         kl_end: float = 1.0,
         kl_warmup: int = 10,
         val_ratio: float = 0.1,
-        checkpoint_dir: Optional[str] = None,
+        checkpoint_dir: str | None = None,
         verbose: int = 1,
-    ) -> Dict:
+    ) -> dict:
         """Train the VAE on SMILES data.
 
         Args:
@@ -302,7 +300,7 @@ class MoleculeGenerator:
         unique: bool = True,
         valid_only: bool = True,
         max_attempts: int = 10,
-    ) -> List[str]:
+    ) -> list[str]:
         """Generate novel molecules.
 
         Args:
@@ -356,7 +354,7 @@ class MoleculeGenerator:
         logger.info(f"Generated {len(result)} molecules ({attempts} attempts)")
         return result[:num_samples]
 
-    def reconstruct(self, smiles_list: List[str]) -> Tuple[List[str], float]:
+    def reconstruct(self, smiles_list: list[str]) -> tuple[list[str], float]:
         """Reconstruct input molecules.
 
         Args:
@@ -393,7 +391,7 @@ class MoleculeGenerator:
                         can2 = Chem.MolToSmiles(mol2)
                         if can1 == can2:
                             correct += 1
-                except:
+                except Exception:
                     pass
 
         accuracy = correct / len(smiles_list) if smiles_list else 0
@@ -404,7 +402,7 @@ class MoleculeGenerator:
         smiles1: str,
         smiles2: str,
         num_steps: int = 10,
-    ) -> List[str]:
+    ) -> list[str]:
         """Interpolate between two molecules.
 
         Args:
@@ -432,9 +430,9 @@ class MoleculeGenerator:
 
     def evaluate(
         self,
-        smiles_list: List[str],
-        reference_smiles: Optional[List[str]] = None,
-    ) -> Dict:
+        smiles_list: list[str],
+        reference_smiles: list[str] | None = None,
+    ) -> dict:
         """Evaluate generation quality.
 
         Args:
@@ -451,7 +449,7 @@ class MoleculeGenerator:
         metrics["validity"] = sum(valid) / len(valid) if valid else 0
 
         # Uniqueness (among valid)
-        valid_smiles = [s for s, v in zip(smiles_list, valid) if v]
+        valid_smiles = [s for s, v in zip(smiles_list, valid, strict=False) if v]
         if valid_smiles:
             if HAS_RDKIT:
                 canonical = set()
@@ -473,7 +471,7 @@ class MoleculeGenerator:
                     mol = Chem.MolFromSmiles(s)
                     if mol:
                         ref_canonical.add(Chem.MolToSmiles(mol))
-                except:
+                except Exception:
                     pass
 
             novel = sum(1 for s in valid_smiles if s not in ref_canonical)
@@ -530,13 +528,13 @@ class GenerationMetrics:
     """
 
     @staticmethod
-    def validity(smiles_list: List[str]) -> float:
+    def validity(smiles_list: list[str]) -> float:
         """Calculate validity rate."""
         valid = sum(validate_smiles(s) for s in smiles_list)
         return valid / len(smiles_list) if smiles_list else 0
 
     @staticmethod
-    def uniqueness(smiles_list: List[str]) -> float:
+    def uniqueness(smiles_list: list[str]) -> float:
         """Calculate uniqueness rate."""
         if not HAS_RDKIT:
             return len(set(smiles_list)) / len(smiles_list) if smiles_list else 0
@@ -547,13 +545,13 @@ class GenerationMetrics:
                 mol = Chem.MolFromSmiles(s)
                 if mol:
                     canonical.add(Chem.MolToSmiles(mol))
-            except:
+            except Exception:
                 pass
 
         return len(canonical) / len(smiles_list) if smiles_list else 0
 
     @staticmethod
-    def novelty(generated: List[str], reference: List[str]) -> float:
+    def novelty(generated: list[str], reference: list[str]) -> float:
         """Calculate novelty rate."""
         if not HAS_RDKIT:
             ref_set = set(reference)
@@ -567,7 +565,7 @@ class GenerationMetrics:
                 mol = Chem.MolFromSmiles(s)
                 if mol:
                     ref_canonical.add(Chem.MolToSmiles(mol))
-            except:
+            except Exception:
                 pass
 
         # Count novel
@@ -579,13 +577,13 @@ class GenerationMetrics:
                     can = Chem.MolToSmiles(mol)
                     if can not in ref_canonical:
                         novel += 1
-            except:
+            except Exception:
                 pass
 
         return novel / len(generated) if generated else 0
 
     @staticmethod
-    def internal_diversity(smiles_list: List[str], sample_size: int = 1000) -> float:
+    def internal_diversity(smiles_list: list[str], sample_size: int = 1000) -> float:
         """Calculate internal diversity using Tanimoto similarity."""
         if not HAS_RDKIT:
             return 0.5
@@ -604,7 +602,7 @@ class GenerationMetrics:
                 if mol:
                     fp = AllChem.GetMorganFingerprintAsBitVect(mol, 2, nBits=2048)
                     fps.append(fp)
-            except:
+            except Exception:
                 pass
 
         if len(fps) < 2:

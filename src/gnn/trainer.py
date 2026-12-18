@@ -16,7 +16,6 @@ Example:
 import json
 import os
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import torch
@@ -25,13 +24,13 @@ import torch.optim as optim
 from loguru import logger
 from sklearn.metrics import (
     accuracy_score,
-    roc_auc_score,
-    precision_score,
-    recall_score,
     f1_score,
-    mean_squared_error,
     mean_absolute_error,
+    mean_squared_error,
+    precision_score,
     r2_score,
+    recall_score,
+    roc_auc_score,
 )
 
 try:
@@ -145,8 +144,8 @@ class GNNTrainer:
         task: str = "classification",
         learning_rate: float = 1e-3,
         weight_decay: float = 1e-5,
-        scheduler: Optional[str] = "plateau",
-        device: Optional[str] = None,
+        scheduler: str | None = "plateau",
+        device: str | None = None,
     ):
         self.task = task
         self.learning_rate = learning_rate
@@ -189,7 +188,7 @@ class GNNTrainer:
 
         logger.info(f"GNNTrainer initialized on {self.device}")
 
-    def train_epoch(self, train_loader: DataLoader) -> Tuple[float, Dict]:
+    def train_epoch(self, train_loader: DataLoader) -> tuple[float, dict]:
         """Train for one epoch.
 
         Args:
@@ -225,7 +224,7 @@ class GNNTrainer:
         return avg_loss, metrics
 
     @torch.no_grad()
-    def validate(self, val_loader: DataLoader) -> Tuple[float, Dict]:
+    def validate(self, val_loader: DataLoader) -> tuple[float, dict]:
         """Validate the model.
 
         Args:
@@ -254,7 +253,7 @@ class GNNTrainer:
 
         return avg_loss, metrics
 
-    def _compute_metrics(self, targets: List, predictions: List) -> Dict:
+    def _compute_metrics(self, targets: list, predictions: list) -> dict:
         """Compute evaluation metrics.
 
         Args:
@@ -294,12 +293,12 @@ class GNNTrainer:
     def fit(
         self,
         train_loader: DataLoader,
-        val_loader: Optional[DataLoader] = None,
+        val_loader: DataLoader | None = None,
         epochs: int = 100,
-        early_stopping: Optional[EarlyStopping] = None,
-        checkpoint_dir: Optional[str] = None,
+        early_stopping: EarlyStopping | None = None,
+        checkpoint_dir: str | None = None,
         verbose: int = 1,
-    ) -> Dict:
+    ) -> dict:
         """Train the model.
 
         Args:
@@ -393,7 +392,7 @@ class GNNTrainer:
 
         return np.array(predictions)
 
-    def evaluate(self, test_loader: DataLoader) -> Dict:
+    def evaluate(self, test_loader: DataLoader) -> dict:
         """Evaluate the model on test data.
 
         Args:
@@ -413,7 +412,7 @@ class GNNTrainer:
         path: str,
         epoch: int,
         val_loss: float,
-        val_metrics: Dict,
+        val_metrics: dict,
     ) -> None:
         """Save model checkpoint.
 
@@ -438,7 +437,7 @@ class GNNTrainer:
         torch.save(checkpoint, path)
         logger.debug(f"Checkpoint saved: {path}")
 
-    def load_checkpoint(self, path: str) -> Dict:
+    def load_checkpoint(self, path: str) -> dict:
         """Load model checkpoint.
 
         Args:
@@ -493,7 +492,7 @@ def train_gnn_model(
     patience: int = 15,
     task: str = "classification",
     save_dir: str = "models/gnn",
-) -> Tuple[nn.Module, Dict, Dict]:
+) -> tuple[nn.Module, dict, dict]:
     """Complete GNN training pipeline.
 
     Args:

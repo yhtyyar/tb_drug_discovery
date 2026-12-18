@@ -55,8 +55,8 @@ def fitted_qsar_model(classification_data):
 
 class TestQSARCalibratorInit:
     def test_regression_model_raises(self):
-        from models.qsar_model import QSARModel
         from models.calibration import QSARCalibrator
+        from models.qsar_model import QSARModel
 
         model = QSARModel(task="regression", n_estimators=10)
         # not fitted → still raises task check first
@@ -64,8 +64,8 @@ class TestQSARCalibratorInit:
             QSARCalibrator(model)
 
     def test_unfitted_model_raises(self):
-        from models.qsar_model import QSARModel
         from models.calibration import QSARCalibrator
+        from models.qsar_model import QSARModel
 
         model = QSARModel(task="classification", n_estimators=10)
         with pytest.raises(ValueError, match="fitted"):

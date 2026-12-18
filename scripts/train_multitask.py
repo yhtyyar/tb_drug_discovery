@@ -52,7 +52,6 @@ def main() -> None:
 
     # ------------------------------------------------------------------ Data
     from src.data.multitask_loader import (
-        MultiTaskDataset,
         compute_descriptors,
         load_multitask_csv,
         make_synthetic_multitask_dataset,

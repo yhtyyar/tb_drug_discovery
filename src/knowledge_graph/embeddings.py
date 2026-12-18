@@ -48,7 +48,7 @@ class TransEEmbedding:
         triples: list[tuple[str, str, str]],
         entity_idx: dict[str, int] | None = None,
         relation_idx: dict[str, int] | None = None,
-    ) -> "TransEEmbedding":
+    ) -> TransEEmbedding:
         cfg = self.config
         rng = np.random.default_rng(cfg.random_seed)
 
@@ -91,7 +91,7 @@ class TransEEmbedding:
             return self
 
         n = len(h_idx)
-        for epoch in range(cfg.epochs):
+        for _epoch in range(cfg.epochs):
             perm = rng.permutation(n)
             for start in range(0, n, cfg.batch_size):
                 idx = perm[start : start + cfg.batch_size]
@@ -220,7 +220,7 @@ class RotatEEmbedding:
         triples: list[tuple[str, str, str]],
         entity_idx: dict[str, int] | None = None,
         relation_idx: dict[str, int] | None = None,
-    ) -> "RotatEEmbedding":
+    ) -> RotatEEmbedding:
         cfg = self.config
         rng = np.random.default_rng(cfg.random_seed)
         d = self._half_dim
@@ -262,7 +262,7 @@ class RotatEEmbedding:
             return self
 
         n = len(h_idx)
-        for epoch in range(cfg.epochs):
+        for _epoch in range(cfg.epochs):
             perm = rng.permutation(n)
             for start in range(0, n, cfg.batch_size):
                 idx = perm[start : start + cfg.batch_size]
@@ -323,7 +323,7 @@ class RotatEEmbedding:
 
 
 def train_embeddings(
-    kg: "KnowledgeGraph",
+    kg: KnowledgeGraph,
     model: str = "transe",
     config: EmbeddingConfig | None = None,
 ) -> TransEEmbedding | RotatEEmbedding:

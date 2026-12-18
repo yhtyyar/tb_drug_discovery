@@ -123,8 +123,8 @@ class TestQSARPipeline:
         return X, y_reg, y_cls, feature_cols
 
     def test_regression_pipeline(self, descriptor_features):
-        from models.qsar_model import QSARModel
         from evaluation.metrics import calculate_metrics
+        from models.qsar_model import QSARModel
 
         X, y_reg, _, _ = descriptor_features
         split = int(0.7 * len(X))
@@ -141,8 +141,8 @@ class TestQSARPipeline:
         assert metrics["rmse"] > 0
 
     def test_classification_pipeline(self, descriptor_features):
-        from models.qsar_model import QSARModel
         from evaluation.metrics import calculate_classification_metrics
+        from models.qsar_model import QSARModel
 
         X, _, y_cls, _ = descriptor_features
 
@@ -171,8 +171,9 @@ class TestQSARPipeline:
 
 class TestCrossValidationPipeline:
     def test_cv_returns_expected_keys(self, feature_matrix):
-        from evaluation.cross_validation import cross_validate_model
         from sklearn.ensemble import RandomForestRegressor
+
+        from evaluation.cross_validation import cross_validate_model
 
         X, y_reg, _ = feature_matrix
         model = (
@@ -190,8 +191,9 @@ class TestCrossValidationPipeline:
 
     def test_cv_no_data_leakage(self, feature_matrix):
         """Predictions array must cover every sample exactly once."""
-        from evaluation.cross_validation import cross_validate_model
         from sklearn.ensemble import RandomForestRegressor
+
+        from evaluation.cross_validation import cross_validate_model
 
         X, y_reg, _ = feature_matrix
         model = RandomForestRegressor(n_estimators=10, random_state=42)

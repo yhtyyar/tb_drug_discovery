@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional, Union
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -46,7 +46,7 @@ class ConfigValidationError(Exception):
         Human-readable descriptions of each individual failure.
     """
 
-    def __init__(self, violations: List[str]) -> None:
+    def __init__(self, violations: list[str]) -> None:
         self.violations = violations
         bullet_list = "\n".join(f"  - {v}" for v in violations)
         super().__init__(
@@ -126,7 +126,7 @@ class QSARConfig(BaseModel):
     """
 
     n_estimators: int = Field(default=200, description="Number of RF trees")
-    max_depth: Optional[int] = Field(
+    max_depth: int | None = Field(
         default=None, ge=1, description="Max tree depth (None = unlimited)"
     )
     activity_threshold: float = Field(
@@ -161,7 +161,7 @@ class QSARConfig(BaseModel):
         return v
 
     @model_validator(mode="after")
-    def split_sizes_valid(self) -> "QSARConfig":
+    def split_sizes_valid(self) -> QSARConfig:
         total = self.test_size + self.val_size
         if total >= 1.0:
             raise ValueError(
@@ -197,7 +197,7 @@ class SplittingConfig(BaseModel):
     frac_test: float = Field(default=0.1, gt=0.0, lt=1.0)
 
     @model_validator(mode="after")
-    def fractions_sum_to_one(self) -> "SplittingConfig":
+    def fractions_sum_to_one(self) -> SplittingConfig:
         total = self.frac_train + self.frac_val + self.frac_test
         if abs(total - 1.0) > 1e-6:
             raise ValueError(
@@ -315,7 +315,7 @@ class PipelineConfig(BaseModel):
         return Path(v)
 
     @classmethod
-    def from_yaml(cls, path: Union[str, Path]) -> "PipelineConfig":
+    def from_yaml(cls, path: str | Path) -> PipelineConfig:
         """Load and validate configuration from a YAML file.
 
         Parameters
@@ -348,7 +348,7 @@ class PipelineConfig(BaseModel):
             raise FileNotFoundError(f"Config file not found: {path}")
 
         with path.open("r", encoding="utf-8") as fh:
-            raw: Dict[str, Any] = yaml.safe_load(fh) or {}
+            raw: dict[str, Any] = yaml.safe_load(fh) or {}
 
         try:
             return cls.model_validate(raw)
@@ -356,7 +356,7 @@ class PipelineConfig(BaseModel):
             violations = _extract_violations(exc)
             raise ConfigValidationError(violations) from exc
 
-    def to_yaml(self, path: Union[str, Path]) -> None:
+    def to_yaml(self, path: str | Path) -> None:
         """Serialise the configuration to a YAML file.
 
         Parameters
@@ -384,7 +384,7 @@ class PipelineConfig(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-def validate_config(config_path: Union[str, Path]) -> PipelineConfig:
+def validate_config(config_path: str | Path) -> PipelineConfig:
     """Load a YAML config file and validate it, raising on ANY violation.
 
     Unlike PipelineConfig.from_yaml which re-raises a pydantic error,
@@ -424,9 +424,9 @@ def validate_config(config_path: Union[str, Path]) -> PipelineConfig:
         raise FileNotFoundError(f"Config file not found: {config_path}")
 
     with config_path.open("r", encoding="utf-8") as fh:
-        raw: Dict[str, Any] = yaml.safe_load(fh) or {}
+        raw: dict[str, Any] = yaml.safe_load(fh) or {}
 
-    violations: List[str] = []
+    violations: list[str] = []
 
     try:
         cfg = PipelineConfig.model_validate(raw)
@@ -445,9 +445,9 @@ def validate_config(config_path: Union[str, Path]) -> PipelineConfig:
 # ---------------------------------------------------------------------------
 
 
-def _extract_violations(exc: Exception) -> List[str]:
+def _extract_violations(exc: Exception) -> list[str]:
     """Extract human-readable violation strings from a pydantic ValidationError."""
-    violations: List[str] = []
+    violations: list[str] = []
     try:
         # pydantic v2 ValidationError
         for error in exc.errors():  # type: ignore[attr-defined]

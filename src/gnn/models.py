@@ -9,25 +9,23 @@ This module implements various GNN architectures:
 All models support both classification and regression tasks.
 """
 
-from typing import Dict, List, Optional, Tuple, Union
-
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from loguru import logger
 
 try:
+    from torch_geometric.data import Batch, Data
     from torch_geometric.nn import (
-        GCNConv,
+        BatchNorm,
         GATConv,
+        GCNConv,
+        LayerNorm,
         NNConv,
-        global_mean_pool,
         global_add_pool,
         global_max_pool,
-        BatchNorm,
-        LayerNorm,
+        global_mean_pool,
     )
-    from torch_geometric.data import Data, Batch
 
     HAS_TORCH_GEOMETRIC = True
 except ImportError:
@@ -36,7 +34,7 @@ except ImportError:
 
 # Optional torch_scatter for efficient attention computation
 try:
-    from torch_scatter import scatter_softmax, scatter_add
+    from torch_scatter import scatter_add, scatter_softmax
 
     HAS_TORCH_SCATTER = True
 except ImportError:
@@ -185,7 +183,7 @@ class GCNModel(BaseGNN):
         """Get node embeddings from GCN layers."""
         x, edge_index = data.x, data.edge_index
 
-        for conv, bn in zip(self.convs, self.batch_norms):
+        for conv, bn in zip(self.convs, self.batch_norms, strict=False):
             x = conv(x, edge_index)
             x = bn(x)
             x = F.relu(x)
@@ -259,7 +257,7 @@ class GATModel(BaseGNN):
         """Get node embeddings from GAT layers."""
         x, edge_index = data.x, data.edge_index
 
-        for i, (conv, bn) in enumerate(zip(self.convs, self.batch_norms)):
+        for i, (conv, bn) in enumerate(zip(self.convs, self.batch_norms, strict=False)):
             x = conv(x, edge_index)
             x = bn(x)
             if i < len(self.convs) - 1:  # No activation on last layer
@@ -268,7 +266,7 @@ class GATModel(BaseGNN):
 
         return x
 
-    def get_attention_weights(self, data: Data) -> List[torch.Tensor]:
+    def get_attention_weights(self, data: Data) -> list[torch.Tensor]:
         """Extract attention weights from each layer.
 
         Useful for model interpretability.
@@ -277,7 +275,7 @@ class GATModel(BaseGNN):
         attention_weights = []
 
         for conv in self.convs:
-            x, (edge_index_out, alpha) = conv(x, edge_index, return_attention_weights=True)
+            x, (_edge_index_out, alpha) = conv(x, edge_index, return_attention_weights=True)
             attention_weights.append(alpha)
             x = F.elu(x)
 
@@ -351,7 +349,7 @@ class MPNNModel(BaseGNN):
         x = self.node_encoder(x)
         h = x.unsqueeze(0)  # For GRU
 
-        for conv, bn in zip(self.convs, self.batch_norms):
+        for conv, bn in zip(self.convs, self.batch_norms, strict=False):
             # Message passing
             m = conv(x, edge_index, edge_attr)
             m = bn(m)

@@ -11,14 +11,14 @@ Classes:
     ProteinPreparator: Protein preparation utilities
 """
 
-from src.docking.protein_prep import ProteinPreparator, prepare_tb_target, TB_TARGETS
-from src.docking.vina_docker import VinaDocker, DockingResult, run_docking_pipeline
+from src.docking.protein_prep import TB_TARGETS, ProteinPreparator, prepare_tb_target
+from src.docking.vina_docker import DockingResult, VinaDocker, run_docking_pipeline
 
 __all__ = [
-    "VinaDocker",
+    "TB_TARGETS",
     "DockingResult",
     "ProteinPreparator",
+    "VinaDocker",
     "prepare_tb_target",
-    "TB_TARGETS",
     "run_docking_pipeline",
 ]

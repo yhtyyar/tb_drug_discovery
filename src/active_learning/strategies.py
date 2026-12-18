@@ -11,10 +11,9 @@ Strategies:
 """
 
 from abc import ABC, abstractmethod
-from typing import Any, Callable, List, Optional, Tuple, Union
+from typing import Any
 
 import numpy as np
-from loguru import logger
 
 
 class ActiveLearningStrategy(ABC):
@@ -122,7 +121,7 @@ class QueryByCommittee(ActiveLearningStrategy):
 
     def __init__(
         self,
-        models: List[Any],
+        models: list[Any],
         disagreement_method: str = "vote_entropy",
     ):
         self.models = models
@@ -141,7 +140,7 @@ class QueryByCommittee(ActiveLearningStrategy):
             scores = np.zeros(n_samples)
             for i in range(n_samples):
                 votes = predictions[:, i]
-                unique, counts = np.unique(votes, return_counts=True)
+                _unique, counts = np.unique(votes, return_counts=True)
                 probs = counts / n_models
                 scores[i] = -np.sum(probs * np.log(probs + 1e-10))
 
@@ -272,7 +271,7 @@ class DiversitySampling(ActiveLearningStrategy):
         self,
         X_pool: np.ndarray,
         n_select: int,
-        X_selected: Optional[np.ndarray] = None,
+        X_selected: np.ndarray | None = None,
         **kwargs,
     ) -> np.ndarray:
         """Select diverse samples using MaxMin algorithm."""
@@ -292,7 +291,7 @@ class DiversitySampling(ActiveLearningStrategy):
         self,
         X_pool: np.ndarray,
         n_select: int,
-        X_selected: Optional[np.ndarray] = None,
+        X_selected: np.ndarray | None = None,
     ) -> np.ndarray:
         """MaxMin diversity selection."""
         from scipy.spatial.distance import cdist
@@ -353,7 +352,7 @@ class CombinedStrategy(ActiveLearningStrategy):
         strategies: List of (strategy, weight) tuples.
     """
 
-    def __init__(self, strategies: List[Tuple[ActiveLearningStrategy, float]]):
+    def __init__(self, strategies: list[tuple[ActiveLearningStrategy, float]]):
         self.strategies = strategies
         total_weight = sum(w for _, w in strategies)
         self.weights = [w / total_weight for _, w in strategies]
@@ -362,7 +361,7 @@ class CombinedStrategy(ActiveLearningStrategy):
         """Combine scores from all strategies."""
         combined_scores = np.zeros(len(X_pool))
 
-        for (strategy, _), weight in zip(self.strategies, self.weights):
+        for (strategy, _), weight in zip(self.strategies, self.weights, strict=False):
             scores = strategy.score(X_pool)
             # Normalize to [0, 1]
             if scores.max() > scores.min():

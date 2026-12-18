@@ -3,9 +3,8 @@
 This module provides configuration loading and management utilities.
 """
 
-import os
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 import yaml
 
@@ -28,7 +27,7 @@ class Config:
     """
 
     # Default configuration values
-    DEFAULTS: Dict[str, Any] = {
+    DEFAULTS: dict[str, Any] = {
         "random_seed": 42,
         "data": {
             "raw_dir": "data/raw",
@@ -59,7 +58,7 @@ class Config:
         },
     }
 
-    def __init__(self, config_path: Optional[str] = None) -> None:
+    def __init__(self, config_path: str | None = None) -> None:
         """Initialize configuration.
 
         Args:
@@ -80,13 +79,13 @@ class Config:
         Args:
             path: Path to YAML configuration file.
         """
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             user_config = yaml.safe_load(f)
 
         if user_config:
             self._deep_update(self.config, user_config)
 
-    def _deep_update(self, base: Dict, update: Dict) -> None:
+    def _deep_update(self, base: dict, update: dict) -> None:
         """Recursively update nested dictionary.
 
         Args:
@@ -102,6 +101,7 @@ class Config:
     def _set_random_seeds(self) -> None:
         """Set random seeds for reproducibility."""
         import random
+
         import numpy as np
 
         seed = self.config["random_seed"]

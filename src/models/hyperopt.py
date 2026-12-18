@@ -17,25 +17,24 @@ Example:
 """
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 import numpy as np
 from loguru import logger
 
 try:
     import optuna
-    from optuna.pruners import MedianPruner, HyperbandPruner
-    from optuna.samplers import TPESampler, CmaEsSampler
+    from optuna.pruners import HyperbandPruner, MedianPruner
+    from optuna.samplers import CmaEsSampler, TPESampler
 
     HAS_OPTUNA = True
 except ImportError:
     HAS_OPTUNA = False
     logger.warning("Optuna not installed. Hyperparameter optimization unavailable.")
 
-from sklearn.model_selection import cross_val_score, StratifiedKFold
-from sklearn.metrics import roc_auc_score, r2_score, mean_squared_error
+from sklearn.model_selection import StratifiedKFold, cross_val_score
 
 
 @dataclass
@@ -54,7 +53,7 @@ class OptimizationConfig:
     """
 
     n_trials: int = 100
-    timeout: Optional[int] = None
+    timeout: int | None = None
     n_jobs: int = 1
     cv_folds: int = 5
     metric: str = "roc_auc"
@@ -62,7 +61,7 @@ class OptimizationConfig:
     pruning: bool = True
     seed: int = 42
     study_name: str = "tb_drug_discovery"
-    storage: Optional[str] = None  # SQLite URL for persistence
+    storage: str | None = None  # SQLite URL for persistence
 
 
 class QSAROptimizer:
@@ -83,7 +82,7 @@ class QSAROptimizer:
         >>> best_params = optimizer.optimize_random_forest(X, y)
     """
 
-    def __init__(self, config: Optional[OptimizationConfig] = None):
+    def __init__(self, config: OptimizationConfig | None = None):
         if not HAS_OPTUNA:
             raise ImportError("Optuna required for hyperparameter optimization")
 
@@ -106,7 +105,7 @@ class QSAROptimizer:
         X: np.ndarray,
         y: np.ndarray,
         task: str = "classification",
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Optimize Random Forest hyperparameters.
 
         Args:
@@ -171,7 +170,7 @@ class QSAROptimizer:
         X: np.ndarray,
         y: np.ndarray,
         task: str = "classification",
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Optimize XGBoost hyperparameters."""
         try:
             import xgboost as xgb
@@ -227,7 +226,7 @@ class QSAROptimizer:
         X: np.ndarray,
         y: np.ndarray,
         task: str = "classification",
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Optimize LightGBM hyperparameters."""
         try:
             import lightgbm as lgb
@@ -285,8 +284,8 @@ class QSAROptimizer:
         X: np.ndarray,
         y: np.ndarray,
         task: str = "classification",
-        models: Optional[List[str]] = None,
-    ) -> Dict[str, Dict[str, Any]]:
+        models: list[str] | None = None,
+    ) -> dict[str, dict[str, Any]]:
         """Optimize all specified model types.
 
         Args:
@@ -334,7 +333,7 @@ class GNNOptimizer:
         config: OptimizationConfig instance.
     """
 
-    def __init__(self, config: Optional[OptimizationConfig] = None):
+    def __init__(self, config: OptimizationConfig | None = None):
         if not HAS_OPTUNA:
             raise ImportError("Optuna required for hyperparameter optimization")
 
@@ -350,7 +349,7 @@ class GNNOptimizer:
         edge_dim: int = 0,
         task: str = "classification",
         max_epochs: int = 50,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Optimize GNN hyperparameters.
 
         Args:
@@ -365,8 +364,9 @@ class GNNOptimizer:
             Best hyperparameters dictionary.
         """
         import torch
+
         from src.gnn.models import create_model
-        from src.gnn.trainer import GNNTrainer, EarlyStopping
+        from src.gnn.trainer import EarlyStopping, GNNTrainer
 
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -410,7 +410,7 @@ class GNNOptimizer:
             best_val_metric = float("-inf") if task == "classification" else float("-inf")
 
             for epoch in range(max_epochs):
-                train_loss, train_metrics = trainer.train_epoch(train_loader)
+                _train_loss, _train_metrics = trainer.train_epoch(train_loader)
                 val_loss, val_metrics = trainer.validate(val_loader)
 
                 # Get metric
@@ -461,7 +461,7 @@ class MultiObjectiveOptimizer:
     Uses Pareto frontier optimization.
     """
 
-    def __init__(self, config: Optional[OptimizationConfig] = None):
+    def __init__(self, config: OptimizationConfig | None = None):
         if not HAS_OPTUNA:
             raise ImportError("Optuna required")
 
@@ -473,7 +473,7 @@ class MultiObjectiveOptimizer:
         X: np.ndarray,
         y: np.ndarray,
         task: str = "classification",
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Run multi-objective optimization.
 
         Objectives:
@@ -485,7 +485,7 @@ class MultiObjectiveOptimizer:
         """
         from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 
-        def objective(trial: optuna.Trial) -> Tuple[float, float]:
+        def objective(trial: optuna.Trial) -> tuple[float, float]:
             n_estimators = trial.suggest_int("n_estimators", 10, 300)
             max_depth = trial.suggest_int("max_depth", 2, 15)
             min_samples_split = trial.suggest_int("min_samples_split", 2, 20)
@@ -542,7 +542,7 @@ def run_full_optimization(
     task: str = "classification",
     n_trials: int = 50,
     output_dir: str = "results/hyperopt",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Run complete hyperparameter optimization pipeline.
 
     Args:

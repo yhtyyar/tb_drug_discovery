@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-import numpy as np
 import pandas as pd
 
 logger = logging.getLogger(__name__)
@@ -246,7 +244,7 @@ class KnowledgeGraph:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "KnowledgeGraph":
+    def from_dict(cls, data: dict) -> KnowledgeGraph:
         kg = cls()
         for e in data["entities"]:
             kg.add_entity(

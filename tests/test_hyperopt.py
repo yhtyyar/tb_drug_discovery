@@ -7,7 +7,6 @@ Tests cover:
 """
 
 import pytest
-import numpy as np
 from sklearn.datasets import make_classification, make_regression
 
 # Check if optuna is available

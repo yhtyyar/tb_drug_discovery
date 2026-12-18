@@ -32,13 +32,13 @@ import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 import requests
 from loguru import logger
 
 try:
-    from Bio.PDB import PDBParser, PDBIO
+    from Bio.PDB import PDBIO, PDBParser
     from Bio.PDB.Structure import Structure
 
     HAS_BIOPYTHON = True
@@ -61,7 +61,7 @@ class AlphaFoldConfig:
     """
 
     server_url: str = "https://alphafoldserver.com/api"
-    api_key: Optional[str] = None
+    api_key: str | None = None
     cache_dir: str = "data/alphafold_cache"
     timeout: int = 300
     max_retries: int = 3
@@ -85,9 +85,9 @@ class PredictionResult:
     job_id: str
     sequence: str
     pdb_string: str
-    plddt_scores: List[float] = field(default_factory=list)
-    pae_matrix: Optional[List[List[float]]] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    plddt_scores: list[float] = field(default_factory=list)
+    pae_matrix: list[list[float]] | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     def save_pdb(self, path: str) -> None:
         """Save structure to PDB file."""
@@ -102,11 +102,11 @@ class PredictionResult:
             return 0.0
         return sum(self.plddt_scores) / len(self.plddt_scores)
 
-    def get_confident_residues(self, threshold: float = 70.0) -> List[int]:
+    def get_confident_residues(self, threshold: float = 70.0) -> list[int]:
         """Get indices of residues with high confidence."""
         return [i for i, score in enumerate(self.plddt_scores) if score >= threshold]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
         return {
             "job_id": self.job_id,
@@ -118,7 +118,7 @@ class PredictionResult:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "PredictionResult":
+    def from_dict(cls, data: dict[str, Any]) -> "PredictionResult":
         """Create from dictionary."""
         return cls(**data)
 
@@ -140,7 +140,7 @@ class AlphaFoldClient:
         >>> result = client.predict_complex("MKFLILLFNILC...", "CCO")
     """
 
-    def __init__(self, config: Optional[AlphaFoldConfig] = None):
+    def __init__(self, config: AlphaFoldConfig | None = None):
         self.config = config or AlphaFoldConfig()
 
         # Setup cache directory
@@ -241,8 +241,8 @@ class AlphaFoldClient:
 
     def predict_multimer(
         self,
-        sequences: List[str],
-        chains: Optional[List[str]] = None,
+        sequences: list[str],
+        chains: list[str] | None = None,
         name: str = "multimer",
     ) -> PredictionResult:
         """Predict multi-chain protein complex.
@@ -315,8 +315,8 @@ class AlphaFoldClient:
 
     def _submit_multimer_job(
         self,
-        sequences: List[str],
-        chains: List[str],
+        sequences: list[str],
+        chains: list[str],
         name: str,
     ) -> str:
         """Submit multimer prediction job."""
@@ -328,7 +328,7 @@ class AlphaFoldClient:
 
         return self._submit_job(payload)
 
-    def _submit_job(self, payload: Dict[str, Any]) -> str:
+    def _submit_job(self, payload: dict[str, Any]) -> str:
         """Submit job to AlphaFold Server."""
         url = f"{self.config.server_url}/jobs"
 
@@ -382,7 +382,7 @@ class AlphaFoldClient:
                 logger.warning(f"Error checking job status: {e}")
                 time.sleep(self.config.poll_interval)
 
-    def _parse_result(self, job_id: str, result: Dict[str, Any]) -> PredictionResult:
+    def _parse_result(self, job_id: str, result: dict[str, Any]) -> PredictionResult:
         """Parse prediction result from API response."""
         # Extract PDB string
         pdb_url = result.get("pdbUrl", result.get("structureUrl"))
@@ -448,14 +448,14 @@ class AlphaFoldClient:
 
         logger.debug(f"Cached result: {key}")
 
-    def _load_from_cache(self, key: str) -> Optional[PredictionResult]:
+    def _load_from_cache(self, key: str) -> PredictionResult | None:
         """Load result from cache."""
         cache_path = self.cache_dir / f"{key}.json"
         if not cache_path.exists():
             return None
 
         try:
-            with open(cache_path, "r") as f:
+            with open(cache_path) as f:
                 data = json.load(f)
             return PredictionResult.from_dict(data)
         except Exception as e:
@@ -470,7 +470,7 @@ class AlphaFoldClient:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         logger.info("Cache cleared")
 
-    def get_cached_results(self) -> List[str]:
+    def get_cached_results(self) -> list[str]:
         """List all cached result keys."""
         return [p.stem for p in self.cache_dir.glob("*.json")]
 
@@ -487,8 +487,8 @@ class LocalAlphaFoldClient(AlphaFoldClient):
 
     def __init__(
         self,
-        colabfold_path: Optional[str] = None,
-        config: Optional[AlphaFoldConfig] = None,
+        colabfold_path: str | None = None,
+        config: AlphaFoldConfig | None = None,
     ):
         super().__init__(config)
         self.colabfold_path = colabfold_path
@@ -587,14 +587,14 @@ class LocalAlphaFoldClient(AlphaFoldClient):
                 raise RuntimeError("No PDB output found")
 
             pdb_path = pdb_files[0]
-            with open(pdb_path, "r") as f:
+            with open(pdb_path) as f:
                 pdb_string = f.read()
 
             # Parse scores from JSON
             scores_path = Path(output_dir) / f"{name}_scores.json"
             plddt_scores = []
             if scores_path.exists():
-                with open(scores_path, "r") as f:
+                with open(scores_path) as f:
                     scores = json.load(f)
                     plddt_scores = scores.get("plddt", [])
 

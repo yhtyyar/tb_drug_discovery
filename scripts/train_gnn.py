@@ -5,7 +5,7 @@ This script trains graph neural network models for molecular property prediction
 
 Usage:
     python scripts/train_gnn.py --data data/processed/cleaned_chembl_inhA.csv --model gat
-    
+
     python scripts/train_gnn.py --data data/processed/cleaned_chembl_inhA.csv \\
         --model gcn --hidden-dim 256 --num-layers 4 --epochs 200
 
@@ -27,7 +27,6 @@ import numpy as np
 import pandas as pd
 import torch
 from loguru import logger
-
 from src.utils.logger import setup_logger
 
 
@@ -40,14 +39,14 @@ def parse_args():
 Examples:
     # Train GCN model
     python scripts/train_gnn.py --data data/processed/cleaned_chembl_inhA.csv --model gcn
-    
+
     # Train GAT with custom hyperparameters
     python scripts/train_gnn.py --data data/processed/cleaned_chembl_inhA.csv \\
         --model gat --hidden-dim 256 --num-heads 8 --epochs 200
-    
+
     # Train MPNN (uses edge features)
     python scripts/train_gnn.py --data data/processed/cleaned_chembl_inhA.csv --model mpnn
-    
+
     # Train ensemble combining QSAR + GNN
     python scripts/train_gnn.py --data data/processed/cleaned_chembl_inhA.csv \\
         --model gat --ensemble --qsar-model models/qsar_rf_model.pkl
@@ -156,10 +155,10 @@ def main():
 
     # Check PyTorch Geometric
     try:
-        from torch_geometric.loader import DataLoader
         from src.gnn.featurizer import MolecularGraphFeaturizer, create_data_loaders
         from src.gnn.models import create_model
-        from src.gnn.trainer import GNNTrainer, EarlyStopping
+        from src.gnn.trainer import EarlyStopping, GNNTrainer
+        from torch_geometric.loader import DataLoader
     except ImportError as e:
         logger.error(f"PyTorch Geometric not installed: {e}")
         logger.error("Install with: pip install torch-geometric")
@@ -258,9 +257,9 @@ def main():
         logger.info("\nStep 6: Creating ensemble with QSAR...")
 
         try:
+            from src.data import DataPreprocessor, DescriptorCalculator
             from src.gnn.ensemble import EnsembleModel
             from src.models import QSARModel
-            from src.data import DataPreprocessor, DescriptorCalculator
 
             # Load QSAR components
             qsar_model = QSARModel.load(args.qsar_model)
@@ -288,7 +287,7 @@ def main():
             X_test_scaled = preprocessor.transform(X_test)
 
             # Optimize weights
-            best_weights, best_score = ensemble.optimize_weights(
+            _best_weights, _best_score = ensemble.optimize_weights(
                 test_smiles, X_test_scaled, np.array(test_targets)
             )
 

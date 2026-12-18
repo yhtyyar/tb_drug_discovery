@@ -3,10 +3,11 @@
 Validates reconstruction quality, generation validity, and KL annealing behavior.
 """
 
+from pathlib import Path
+
+import numpy as np
 import pytest
 import torch
-import numpy as np
-from pathlib import Path
 
 # Skip tests if dependencies not available
 pytestmark = [
@@ -105,9 +106,10 @@ def test_vae_reconstruction_rate():
     import sys
 
     sys.path.insert(0, "src")
-    from generation.vae import SmilesVAE
-    from generation.tokenizer import SMILESTokenizer
     from rdkit import Chem
+
+    from generation.tokenizer import SMILESTokenizer
+    from generation.vae import SmilesVAE
 
     # Load model and tokenizer
     tokenizer = SMILESTokenizer.load("models/tokenizer.pkl")
@@ -163,9 +165,10 @@ def test_vae_generation_validity():
     import sys
 
     sys.path.insert(0, "src")
-    from generation.vae import SmilesVAE
-    from generation.tokenizer import SMILESTokenizer
     from rdkit import Chem
+
+    from generation.tokenizer import SMILESTokenizer
+    from generation.vae import SmilesVAE
 
     tokenizer = SMILESTokenizer.load("models/tokenizer.pkl")
     vae = SmilesVAE.load("models/vae_final.pt")
@@ -192,9 +195,10 @@ def test_vae_latent_interpolation():
     import sys
 
     sys.path.insert(0, "src")
-    from generation.vae import SmilesVAE
-    from generation.tokenizer import SMILESTokenizer
     from rdkit import Chem
+
+    from generation.tokenizer import SMILESTokenizer
+    from generation.vae import SmilesVAE
 
     tokenizer = SMILESTokenizer.load("models/tokenizer.pkl")
     vae = SmilesVAE.load("models/vae_final.pt")
@@ -235,8 +239,8 @@ def test_vae_no_posterior_collapse():
     import sys
 
     sys.path.insert(0, "src")
-    from generation.vae import SmilesVAE, KLAnnealer
-    import torch.nn.functional as F
+
+    from generation.vae import KLAnnealer, SmilesVAE
 
     vae = SmilesVAE(vocab_size=50, latent_dim=64)
 

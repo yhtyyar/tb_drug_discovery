@@ -17,7 +17,6 @@ Example:
 """
 
 import math
-from typing import Optional, Tuple, List
 
 import torch
 import torch.nn as nn
@@ -25,15 +24,15 @@ import torch.nn.functional as F
 from loguru import logger
 
 try:
+    from torch_geometric.data import Batch
     from torch_geometric.nn import (
-        GINEConv,
         GATv2Conv,
+        GINEConv,
         TransformerConv,
-        global_mean_pool,
         global_add_pool,
         global_max_pool,
+        global_mean_pool,
     )
-    from torch_geometric.data import Batch
     from torch_geometric.utils import to_dense_batch
 
     HAS_TORCH_GEOMETRIC = True
@@ -151,8 +150,8 @@ class GraphMultiHeadAttention(nn.Module):
         self,
         x: torch.Tensor,
         batch: torch.Tensor,
-        edge_index: Optional[torch.Tensor] = None,
-        attention_mask: Optional[torch.Tensor] = None,
+        edge_index: torch.Tensor | None = None,
+        attention_mask: torch.Tensor | None = None,
     ) -> torch.Tensor:
         """Apply multi-head attention.
 
@@ -280,7 +279,7 @@ class GPSLayer(nn.Module):
         self,
         x: torch.Tensor,
         edge_index: torch.Tensor,
-        edge_attr: Optional[torch.Tensor],
+        edge_attr: torch.Tensor | None,
         batch: torch.Tensor,
     ) -> torch.Tensor:
         """Forward pass of GPS layer.
@@ -568,7 +567,7 @@ class LightGraphTransformer(nn.Module):
         x = self.node_encoder(data.x)
         edge_attr = getattr(data, "edge_attr", None)
 
-        for layer, norm in zip(self.layers, self.norms):
+        for layer, norm in zip(self.layers, self.norms, strict=False):
             if edge_attr is not None:
                 x = x + layer(x, data.edge_index, edge_attr)
             else:

@@ -163,7 +163,7 @@ def parse_args():
 
 def load_and_featurize_data(data_path: str, smiles_col: str, target_col: str, task: str):
     """Load data and convert to molecular graphs."""
-    from src.gnn.featurizer import MolecularGraphFeaturizer, MoleculeDataset
+    from src.gnn.featurizer import MolecularGraphFeaturizer
 
     logger.info(f"Loading data from {data_path}")
     df = pd.read_csv(data_path)
@@ -289,7 +289,7 @@ def main():
     logger.info(f"Parameters: {sum(p.numel() for p in model.parameters()):,}")
 
     # Create trainer
-    from src.gnn.trainer import GNNTrainer, EarlyStopping
+    from src.gnn.trainer import EarlyStopping, GNNTrainer
 
     trainer = GNNTrainer(
         model=model,

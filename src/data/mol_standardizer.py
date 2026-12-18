@@ -13,9 +13,6 @@ produce different descriptors and different scaffold assignments, inflating
 apparent dataset diversity and hurting model generalization.
 """
 
-from typing import List, Optional, Tuple
-
-import numpy as np
 from loguru import logger
 
 try:
@@ -68,7 +65,7 @@ class MoleculeStandardizer:
         self._uncharger = rdMolStandardize.Uncharger()
         self._tautomer_enum = rdMolStandardize.TautomerEnumerator()
 
-    def standardize(self, smiles: str) -> Optional[str]:
+    def standardize(self, smiles: str) -> str | None:
         """Standardize a single SMILES string.
 
         Args:
@@ -108,9 +105,9 @@ class MoleculeStandardizer:
 
     def standardize_batch(
         self,
-        smiles_list: List[str],
+        smiles_list: list[str],
         drop_invalid: bool = False,
-    ) -> List[Optional[str]]:
+    ) -> list[str | None]:
         """Standardize a list of SMILES strings.
 
         Args:
@@ -143,7 +140,6 @@ class MoleculeStandardizer:
         Returns:
             DataFrame with ``output_col`` column added.
         """
-        import pandas as pd
 
         df = df.copy()
         df[output_col] = [self.standardize(s) for s in df[smiles_col]]
@@ -168,7 +164,7 @@ class MoleculeStandardizer:
             return False
         return a == b
 
-    def deduplicate(self, smiles_list: List[str]) -> Tuple[List[str], List[int]]:
+    def deduplicate(self, smiles_list: list[str]) -> tuple[list[str], list[int]]:
         """Remove duplicates accounting for tautomers/salts.
 
         Args:

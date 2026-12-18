@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import numpy as np
 import pytest
-
 from src.knowledge_graph import (
     DrugRepurposingEngine,
     Entity,
@@ -12,12 +10,9 @@ from src.knowledge_graph import (
     KnowledgeGraph,
     Relation,
     RelationType,
-    RotatEEmbedding,
-    TransEEmbedding,
     train_embeddings,
 )
 from src.knowledge_graph.embeddings import EmbeddingConfig
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -100,7 +95,7 @@ class TestKnowledgeGraph:
         assert "KatG" in names
 
     def test_save_load(self, small_kg: KnowledgeGraph, tmp_path) -> None:
-        from src.knowledge_graph import save_graph, load_graph
+        from src.knowledge_graph import load_graph, save_graph
 
         path = str(tmp_path / "kg.joblib")
         save_graph(small_kg, path)

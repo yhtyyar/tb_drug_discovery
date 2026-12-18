@@ -9,8 +9,9 @@ Optimizes molecules for multiple properties simultaneously:
 Provides scoring functions and Pareto front utilities.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, List, Set, Optional, Tuple
+
 import numpy as np
 
 
@@ -78,9 +79,10 @@ def calculate_sa_score(mol) -> float:
         SA score (1-10, lower = easier to synthesize).
     """
     try:
-        from rdkit.Chem import RDConfig
         import os
         import sys
+
+        from rdkit.Chem import RDConfig
 
         # Add Contrib directory to path
         contrib_path = os.path.join(RDConfig.RDContribDir, "SA_Score")
@@ -96,11 +98,11 @@ def calculate_sa_score(mol) -> float:
 
 
 def score_molecules(
-    smiles_list: List[str],
-    activity_predictor: Callable[[List[str]], np.ndarray],
-    training_smiles: Set[str],
+    smiles_list: list[str],
+    activity_predictor: Callable[[list[str]], np.ndarray],
+    training_smiles: set[str],
     skip_invalid: bool = True,
-) -> List[MolecularScore]:
+) -> list[MolecularScore]:
     """Score generated molecules on all objectives.
 
     Args:
@@ -145,7 +147,7 @@ def score_molecules(
     activities = activity_predictor(valid_smiles)
 
     # Calculate scores for each molecule
-    for smi, mol, activity in zip(valid_smiles, valid_mols, activities):
+    for smi, mol, activity in zip(valid_smiles, valid_mols, activities, strict=False):
         # QED (drug-likeness)
         try:
             qed = QED.qed(mol)
@@ -171,7 +173,7 @@ def score_molecules(
     return scores
 
 
-def select_pareto_optimal(scores: List[MolecularScore]) -> List[MolecularScore]:
+def select_pareto_optimal(scores: list[MolecularScore]) -> list[MolecularScore]:
     """Select Pareto-optimal molecules.
 
     A molecule is Pareto-optimal if no other molecule is better
@@ -215,13 +217,13 @@ def select_pareto_optimal(scores: List[MolecularScore]) -> List[MolecularScore]:
 
 
 def rank_molecules(
-    scores: List[MolecularScore],
+    scores: list[MolecularScore],
     method: str = "weighted_sum",
     w_activity: float = 0.5,
     w_qed: float = 0.3,
     w_sa: float = 0.1,
     w_novelty: float = 0.1,
-) -> List[Tuple[MolecularScore, float]]:
+) -> list[tuple[MolecularScore, float]]:
     """Rank molecules by specified method.
 
     Args:
@@ -252,12 +254,12 @@ def rank_molecules(
 
 
 def filter_molecules(
-    scores: List[MolecularScore],
-    min_activity: Optional[float] = None,
-    min_qed: Optional[float] = None,
-    max_sa: Optional[float] = None,
+    scores: list[MolecularScore],
+    min_activity: float | None = None,
+    min_qed: float | None = None,
+    max_sa: float | None = None,
     require_novel: bool = False,
-) -> List[MolecularScore]:
+) -> list[MolecularScore]:
     """Filter molecules by thresholds.
 
     Args:

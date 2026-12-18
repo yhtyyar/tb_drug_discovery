@@ -9,7 +9,6 @@ Tests cover:
 
 import os
 import tempfile
-from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
@@ -274,8 +273,8 @@ class TestMoleculeGenerator:
 
     def test_generator_initialization(self, sample_smiles):
         """Test generator initialization."""
-        from src.generation.tokenizer import SmilesTokenizer
         from src.generation.generator import MoleculeGenerator
+        from src.generation.tokenizer import SmilesTokenizer
 
         tokenizer = SmilesTokenizer()
         tokenizer.fit(sample_smiles)
@@ -287,8 +286,8 @@ class TestMoleculeGenerator:
 
     def test_generate_simple(self, sample_smiles):
         """Test simple generation."""
-        from src.generation.tokenizer import SmilesTokenizer
         from src.generation.generator import MoleculeGenerator
+        from src.generation.tokenizer import SmilesTokenizer
 
         tokenizer = SmilesTokenizer(max_length=50)
         tokenizer.fit(sample_smiles)
@@ -309,18 +308,18 @@ class TestValidation:
         """Test validation of valid SMILES."""
         from src.generation.generator import validate_smiles
 
-        assert validate_smiles("CCO") == True
-        assert validate_smiles("c1ccccc1") == True
-        assert validate_smiles("CC(=O)O") == True
+        assert validate_smiles("CCO")
+        assert validate_smiles("c1ccccc1")
+        assert validate_smiles("CC(=O)O")
 
     @pytest.mark.skipif(not HAS_RDKIT, reason="Requires RDKit")
     def test_validate_smiles_invalid(self):
         """Test validation of invalid SMILES."""
         from src.generation.generator import validate_smiles
 
-        assert validate_smiles("invalid") == False
-        assert validate_smiles("") == False
-        assert validate_smiles("C(C(C") == False
+        assert not validate_smiles("invalid")
+        assert not validate_smiles("")
+        assert not validate_smiles("C(C(C")
 
     @pytest.mark.skipif(not HAS_RDKIT, reason="Requires RDKit")
     def test_calculate_properties(self):
@@ -329,7 +328,7 @@ class TestValidation:
 
         props = calculate_properties("CCO")
 
-        assert props["valid"] == True
+        assert props["valid"]
         assert "mw" in props
         assert "logp" in props
         assert "qed" in props
@@ -342,7 +341,7 @@ class TestValidation:
 
         props = calculate_properties("invalid")
 
-        assert props["valid"] == False
+        assert not props["valid"]
 
 
 class TestLatentOptimizer:
@@ -362,8 +361,8 @@ class TestLatentOptimizer:
 
     def test_optimizer_initialization(self):
         """Test optimizer initialization."""
-        from src.generation.vae import SmilesVAE
         from src.generation.optimizer import LatentOptimizer
+        from src.generation.vae import SmilesVAE
 
         vae = SmilesVAE(vocab_size=100, latent_dim=64)
         optimizer = LatentOptimizer(vae)

@@ -17,14 +17,13 @@ Example:
 import json
 import pickle
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import torch
 import torch.nn as nn
 from loguru import logger
 from sklearn.linear_model import LogisticRegression, Ridge
-from sklearn.metrics import roc_auc_score, r2_score
+from sklearn.metrics import r2_score, roc_auc_score
 
 try:
     from torch_geometric.loader import DataLoader
@@ -59,13 +58,13 @@ class EnsembleModel:
     def __init__(
         self,
         qsar_model=None,
-        gnn_model: Optional[nn.Module] = None,
+        gnn_model: nn.Module | None = None,
         featurizer=None,
         preprocessor=None,
         strategy: str = "weighted",
-        weights: Optional[List[float]] = None,
+        weights: list[float] | None = None,
         task: str = "classification",
-        device: Optional[str] = None,
+        device: str | None = None,
     ):
         self.qsar_model = qsar_model
         self.gnn_model = gnn_model
@@ -94,7 +93,7 @@ class EnsembleModel:
 
         logger.info(f"EnsembleModel initialized: strategy={strategy}, weights={self.weights}")
 
-    def set_weights(self, weights: List[float]) -> None:
+    def set_weights(self, weights: list[float]) -> None:
         """Set ensemble weights.
 
         Args:
@@ -128,7 +127,7 @@ class EnsembleModel:
             return self.qsar_model.predict(X)
 
     @torch.no_grad()
-    def _get_gnn_predictions(self, smiles_list: List[str]) -> np.ndarray:
+    def _get_gnn_predictions(self, smiles_list: list[str]) -> np.ndarray:
         """Get predictions from GNN model.
 
         Args:
@@ -161,8 +160,8 @@ class EnsembleModel:
 
     def predict(
         self,
-        smiles_list: List[str],
-        X: Optional[np.ndarray] = None,
+        smiles_list: list[str],
+        X: np.ndarray | None = None,
         descriptor_calculator=None,
     ) -> np.ndarray:
         """Generate ensemble predictions.
@@ -227,7 +226,7 @@ class EnsembleModel:
 
     def fit_stacking(
         self,
-        smiles_list: List[str],
+        smiles_list: list[str],
         X: np.ndarray,
         y: np.ndarray,
     ) -> None:
@@ -257,11 +256,11 @@ class EnsembleModel:
 
     def optimize_weights(
         self,
-        smiles_list: List[str],
+        smiles_list: list[str],
         X: np.ndarray,
         y: np.ndarray,
         n_steps: int = 21,
-    ) -> Tuple[List[float], float]:
+    ) -> tuple[list[float], float]:
         """Find optimal ensemble weights via grid search.
 
         Args:
@@ -303,10 +302,10 @@ class EnsembleModel:
 
     def evaluate(
         self,
-        smiles_list: List[str],
+        smiles_list: list[str],
         X: np.ndarray,
         y: np.ndarray,
-    ) -> Dict:
+    ) -> dict:
         """Evaluate ensemble performance.
 
         Args:
@@ -319,11 +318,11 @@ class EnsembleModel:
         """
         from sklearn.metrics import (
             accuracy_score,
+            f1_score,
+            mean_absolute_error,
+            mean_squared_error,
             precision_score,
             recall_score,
-            f1_score,
-            mean_squared_error,
-            mean_absolute_error,
         )
 
         # Get individual predictions
@@ -337,19 +336,19 @@ class EnsembleModel:
             # QSAR metrics
             try:
                 metrics["qsar_roc_auc"] = roc_auc_score(y, qsar_preds)
-            except:
+            except Exception:
                 metrics["qsar_roc_auc"] = 0.5
 
             # GNN metrics
             try:
                 metrics["gnn_roc_auc"] = roc_auc_score(y, gnn_preds)
-            except:
+            except Exception:
                 metrics["gnn_roc_auc"] = 0.5
 
             # Ensemble metrics
             try:
                 metrics["ensemble_roc_auc"] = roc_auc_score(y, ensemble_preds)
-            except:
+            except Exception:
                 metrics["ensemble_roc_auc"] = 0.5
 
             # Classification metrics
@@ -414,7 +413,7 @@ class EnsembleModel:
         cls,
         path: str,
         gnn_model_class=None,
-        gnn_model_kwargs: Dict = None,
+        gnn_model_kwargs: dict = None,
         featurizer=None,
         preprocessor=None,
     ) -> "EnsembleModel":
@@ -433,7 +432,7 @@ class EnsembleModel:
         path = Path(path)
 
         # Load config
-        with open(path / "config.json", "r") as f:
+        with open(path / "config.json") as f:
             config = json.load(f)
 
         # Load QSAR model

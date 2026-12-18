@@ -4,10 +4,7 @@ This module provides comprehensive metric calculation for both
 regression and classification tasks in drug discovery.
 """
 
-from typing import Dict, Optional, Tuple
-
 import numpy as np
-from loguru import logger
 from sklearn.metrics import (
     accuracy_score,
     auc,
@@ -28,7 +25,7 @@ from sklearn.metrics import (
 def calculate_metrics(
     y_true: np.ndarray,
     y_pred: np.ndarray,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """Calculate regression metrics.
 
     Args:
@@ -59,7 +56,7 @@ def calculate_metrics(
     # Spearman correlation
     from scipy.stats import spearmanr
 
-    spearman_r, spearman_p = spearmanr(y_true, y_pred)
+    spearman_r, _spearman_p = spearmanr(y_true, y_pred)
     metrics["spearman_r"] = float(spearman_r) if not np.isnan(spearman_r) else 0.0
 
     return metrics
@@ -68,8 +65,8 @@ def calculate_metrics(
 def calculate_classification_metrics(
     y_true: np.ndarray,
     y_pred: np.ndarray,
-    y_proba: Optional[np.ndarray] = None,
-) -> Dict[str, float]:
+    y_proba: np.ndarray | None = None,
+) -> dict[str, float]:
     """Calculate classification metrics.
 
     Args:
@@ -128,7 +125,7 @@ def calculate_classification_metrics(
 def get_roc_curve(
     y_true: np.ndarray,
     y_proba: np.ndarray,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     """Calculate ROC curve data.
 
     Args:
@@ -147,7 +144,7 @@ def get_roc_curve(
 def get_precision_recall_curve(
     y_true: np.ndarray,
     y_proba: np.ndarray,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     """Calculate Precision-Recall curve data.
 
     Args:

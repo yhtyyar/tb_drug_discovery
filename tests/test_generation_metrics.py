@@ -65,7 +65,7 @@ class TestUniqueness:
     def test_all_unique(self):
         from evaluation.generation_metrics import compute_uniqueness
 
-        uniqueness, unique = compute_uniqueness(VALID_MOLS)
+        uniqueness, _unique = compute_uniqueness(VALID_MOLS)
         assert uniqueness == 1.0
 
     def test_duplicates_counted(self):
@@ -83,7 +83,7 @@ class TestNovelty:
 
         generated = ["CCO", "c1ccccc1"]
         training = {"CCCCO", "CCCCN"}
-        novelty, novel = compute_novelty(generated, training)
+        novelty, _novel = compute_novelty(generated, training)
         assert novelty == 1.0
 
     def test_none_novel(self):

@@ -207,7 +207,7 @@ def _fragment_molecule(smiles: str) -> list[tuple[str, str]]:
     """
     try:
         from rdkit import Chem
-        from rdkit.Chem import BRICS, AllChem
+        from rdkit.Chem import BRICS
 
         mol = Chem.MolFromSmiles(smiles)
         if mol is None:
@@ -242,7 +242,7 @@ def find_matched_pairs(
     # Build core → [(smiles, substituent, activity)] index
     core_map: dict[str, list[tuple[str, str, float]]] = {}
 
-    for smi, act in zip(smiles_list, activities):
+    for smi, act in zip(smiles_list, activities, strict=False):
         if np.isnan(float(act)):
             continue
         for core, sub in _fragment_molecule(smi):

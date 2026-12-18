@@ -4,14 +4,12 @@ Ensures that scaffold split properly separates structurally similar molecules
 to prevent data leakage and inflated metrics.
 """
 
-import pytest
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from data.scaffold_split import get_scaffold, scaffold_split, scaffold_k_fold
-
+from data.scaffold_split import get_scaffold, scaffold_k_fold, scaffold_split
 
 # Test data: benzene derivatives should share same scaffold
 BENZENE_DERIVATIVES = [

@@ -14,13 +14,13 @@ Example:
 """
 
 from .client import AlphaFoldClient, AlphaFoldConfig
-from .structure_analysis import StructureAnalyzer, BindingSite
 from .complex_prediction import ComplexPredictor
+from .structure_analysis import BindingSite, StructureAnalyzer
 
 __all__ = [
     "AlphaFoldClient",
     "AlphaFoldConfig",
-    "StructureAnalyzer",
     "BindingSite",
     "ComplexPredictor",
+    "StructureAnalyzer",
 ]

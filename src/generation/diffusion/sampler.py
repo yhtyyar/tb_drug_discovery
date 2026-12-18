@@ -10,12 +10,10 @@ Samplers:
 """
 
 from abc import ABC, abstractmethod
-from typing import Callable, Optional, Tuple, List
 
 import torch
 import torch.nn as nn
 from tqdm import tqdm
-from loguru import logger
 
 from .scheduler import NoiseScheduler
 
@@ -40,8 +38,8 @@ class BaseSampler(ABC):
     @abstractmethod
     def sample(
         self,
-        shape: Tuple[int, ...],
-        condition: Optional[torch.Tensor] = None,
+        shape: tuple[int, ...],
+        condition: torch.Tensor | None = None,
         guidance_scale: float = 1.0,
     ) -> torch.Tensor:
         """Generate samples from the diffusion model."""
@@ -52,7 +50,7 @@ class BaseSampler(ABC):
         self,
         x_t: torch.Tensor,
         timestep: torch.Tensor,
-        condition: Optional[torch.Tensor] = None,
+        condition: torch.Tensor | None = None,
     ) -> torch.Tensor:
         """Predict noise using the model."""
         if condition is not None:
@@ -78,8 +76,8 @@ class DDPMSampler(BaseSampler):
     @torch.no_grad()
     def sample(
         self,
-        shape: Tuple[int, ...],
-        condition: Optional[torch.Tensor] = None,
+        shape: tuple[int, ...],
+        condition: torch.Tensor | None = None,
         guidance_scale: float = 1.0,
         show_progress: bool = True,
     ) -> torch.Tensor:
@@ -122,10 +120,10 @@ class DDPMSampler(BaseSampler):
     @torch.no_grad()
     def sample_with_trajectory(
         self,
-        shape: Tuple[int, ...],
-        condition: Optional[torch.Tensor] = None,
+        shape: tuple[int, ...],
+        condition: torch.Tensor | None = None,
         save_every: int = 100,
-    ) -> Tuple[torch.Tensor, List[torch.Tensor]]:
+    ) -> tuple[torch.Tensor, list[torch.Tensor]]:
         """Generate samples and save intermediate states.
 
         Useful for visualization and debugging.
@@ -196,8 +194,8 @@ class DDIMSampler(BaseSampler):
     @torch.no_grad()
     def sample(
         self,
-        shape: Tuple[int, ...],
-        condition: Optional[torch.Tensor] = None,
+        shape: tuple[int, ...],
+        condition: torch.Tensor | None = None,
         guidance_scale: float = 1.0,
         show_progress: bool = True,
     ) -> torch.Tensor:
@@ -296,8 +294,8 @@ class AncestralSampler(BaseSampler):
     @torch.no_grad()
     def sample(
         self,
-        shape: Tuple[int, ...],
-        condition: Optional[torch.Tensor] = None,
+        shape: tuple[int, ...],
+        condition: torch.Tensor | None = None,
         guidance_scale: float = 1.0,
         show_progress: bool = True,
     ) -> torch.Tensor:

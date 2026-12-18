@@ -106,12 +106,12 @@ class TestDeduplication:
 
     def test_tautomers_deduplicated(self, std):
         smiles = ["Oc1ccccn1", "O=c1cccc[nH]1"]  # same molecule
-        unique, indices = std.deduplicate(smiles)
+        unique, _indices = std.deduplicate(smiles)
         assert len(unique) == 1
 
     def test_different_molecules_kept(self, std):
         smiles = ["CCO", "c1ccccc1", "CC(=O)O"]
-        unique, indices = std.deduplicate(smiles)
+        unique, _indices = std.deduplicate(smiles)
         assert len(unique) == 3
 
     def test_are_same_molecule(self, std):

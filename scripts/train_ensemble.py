@@ -25,7 +25,6 @@ import json
 import sys
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 from loguru import logger
 from sklearn.model_selection import train_test_split
@@ -34,9 +33,6 @@ from sklearn.model_selection import train_test_split
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.models.ensemble import (
-    VotingEnsemble,
-    StackingEnsemble,
-    BlendingEnsemble,
     create_ensemble,
     train_best_ensemble,
 )
@@ -153,7 +149,7 @@ def load_data(data_path: str, target_col: str):
 def run_hyperparameter_optimization(X_train, y_train, task, n_trials):
     """Run Optuna hyperparameter optimization."""
     try:
-        from src.models.hyperopt import QSAROptimizer, OptimizationConfig
+        from src.models.hyperopt import OptimizationConfig, QSAROptimizer
     except ImportError:
         logger.warning("Optuna not available, skipping optimization")
         return None
@@ -185,7 +181,7 @@ def main():
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # Load data
-    X, y, feature_names = load_data(args.data, args.target)
+    X, y, _feature_names = load_data(args.data, args.target)
 
     # Convert to binary classification if needed
     if args.task == "classification" and y.dtype == "float64":

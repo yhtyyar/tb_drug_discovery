@@ -10,7 +10,6 @@ References:
 """
 
 import numpy as np
-from typing import Tuple, Optional
 
 
 class ConformalPredictor:
@@ -33,7 +32,7 @@ class ConformalPredictor:
         if not 0 < alpha < 1:
             raise ValueError(f"alpha must be in (0, 1), got {alpha}")
         self.alpha = alpha
-        self.q_: Optional[float] = None
+        self.q_: float | None = None
         self.n_cal_: int = 0
 
     def calibrate(
@@ -65,7 +64,7 @@ class ConformalPredictor:
     def predict_interval(
         self,
         y_pred: np.ndarray,
-    ) -> Tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Generate prediction intervals for new predictions.
 
         Args:
@@ -84,7 +83,7 @@ class ConformalPredictor:
     def predict_with_uncertainty(
         self,
         y_pred: np.ndarray,
-    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Get predictions with interval and interval width.
 
         Args:
@@ -141,8 +140,8 @@ class ClassificationConformalPredictor:
     def __init__(self, alpha: float = 0.1, n_classes: int = 2):
         self.alpha = alpha
         self.n_classes = n_classes
-        self.scores_: Optional[np.ndarray] = None
-        self.q_: Optional[float] = None
+        self.scores_: np.ndarray | None = None
+        self.q_: float | None = None
 
     def calibrate(
         self,

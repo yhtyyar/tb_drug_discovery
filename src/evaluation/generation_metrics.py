@@ -15,14 +15,12 @@ References:
     MoleculeNet benchmark suite
 """
 
-from typing import Dict, List, Optional, Set, Tuple
-
 import numpy as np
 from loguru import logger
 
 try:
     from rdkit import Chem, DataStructs
-    from rdkit.Chem import Descriptors, QED, AllChem
+    from rdkit.Chem import QED, AllChem, Descriptors
     from rdkit.Chem.Scaffolds import MurckoScaffold
 
     RDKIT_AVAILABLE = True
@@ -30,9 +28,10 @@ except ImportError:
     RDKIT_AVAILABLE = False
 
 try:
-    from rdkit.Chem import RDConfig
-    import sys
     import os
+    import sys
+
+    from rdkit.Chem import RDConfig
 
     sys.path.append(os.path.join(RDConfig.RDContribDir, "SA_Score"))
     import sascorer
@@ -52,7 +51,7 @@ except Exception:
     PAINS_AVAILABLE = False
 
 
-def compute_validity(smiles_list: List[str]) -> Tuple[float, List[str]]:
+def compute_validity(smiles_list: list[str]) -> tuple[float, list[str]]:
     """Compute validity fraction of generated SMILES.
 
     Args:
@@ -82,7 +81,7 @@ def compute_validity(smiles_list: List[str]) -> Tuple[float, List[str]]:
     return validity, valid
 
 
-def compute_uniqueness(valid_smiles: List[str]) -> Tuple[float, List[str]]:
+def compute_uniqueness(valid_smiles: list[str]) -> tuple[float, list[str]]:
     """Compute uniqueness fraction among valid SMILES.
 
     Args:
@@ -98,9 +97,9 @@ def compute_uniqueness(valid_smiles: List[str]) -> Tuple[float, List[str]]:
 
 
 def compute_novelty(
-    unique_smiles: List[str],
-    training_smiles: Set[str],
-) -> Tuple[float, List[str]]:
+    unique_smiles: list[str],
+    training_smiles: set[str],
+) -> tuple[float, list[str]]:
     """Compute novelty fraction vs. training set.
 
     Args:
@@ -116,7 +115,7 @@ def compute_novelty(
     return len(novel) / len(unique_smiles), novel
 
 
-def compute_qed_distribution(smiles_list: List[str]) -> Dict[str, float]:
+def compute_qed_distribution(smiles_list: list[str]) -> dict[str, float]:
     """Compute QED distribution statistics for a list of molecules.
 
     QED (Quantitative Estimate of Drug-likeness) ranges from 0 to 1,
@@ -153,7 +152,7 @@ def compute_qed_distribution(smiles_list: List[str]) -> Dict[str, float]:
     }
 
 
-def compute_sa_score_distribution(smiles_list: List[str]) -> Dict[str, float]:
+def compute_sa_score_distribution(smiles_list: list[str]) -> dict[str, float]:
     """Compute SA score distribution (requires RDKit SA_Score contrib).
 
     SA score ranges 1-10; values < 6 are considered synthetically accessible.
@@ -190,7 +189,7 @@ def compute_sa_score_distribution(smiles_list: List[str]) -> Dict[str, float]:
     }
 
 
-def compute_diversity(smiles_list: List[str], n_sample: int = 1000) -> float:
+def compute_diversity(smiles_list: list[str], n_sample: int = 1000) -> float:
     """Compute mean pairwise Tanimoto distance (diversity measure).
 
     Samples up to n_sample molecules to keep runtime manageable.
@@ -224,7 +223,7 @@ def compute_diversity(smiles_list: List[str], n_sample: int = 1000) -> float:
     return float(np.mean(distances)) if distances else 0.0
 
 
-def compute_lipinski_compliance(smiles_list: List[str]) -> Dict[str, float]:
+def compute_lipinski_compliance(smiles_list: list[str]) -> dict[str, float]:
     """Compute fraction of molecules passing Lipinski Rule of 5.
 
     Ro5 criteria: MW ≤ 500, LogP ≤ 5, HBD ≤ 5, HBA ≤ 10.
@@ -277,10 +276,10 @@ def compute_lipinski_compliance(smiles_list: List[str]) -> Dict[str, float]:
 
 
 def evaluate_generation(
-    generated_smiles: List[str],
-    training_smiles: Optional[List[str]] = None,
+    generated_smiles: list[str],
+    training_smiles: list[str] | None = None,
     verbose: bool = True,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """Full evaluation suite for a generative model run.
 
     Computes all standard metrics in one call. This is the primary
@@ -299,7 +298,7 @@ def evaluate_generation(
         >>> metrics = evaluate_generation(smiles, train_smiles)
         >>> print(f"Validity={metrics['validity']:.2%}, QED={metrics['qed_mean']:.3f}")
     """
-    results: Dict[str, float] = {"n_generated": len(generated_smiles)}
+    results: dict[str, float] = {"n_generated": len(generated_smiles)}
 
     # Validity
     validity, valid_smiles = compute_validity(generated_smiles)
@@ -358,7 +357,7 @@ def evaluate_generation(
     return results
 
 
-def filter_pains(smiles_list: List[str]) -> Dict[str, float]:
+def filter_pains(smiles_list: list[str]) -> dict[str, float]:
     """Filter molecules matching PAINS (Pan-Assay Interference Compounds) alerts.
 
     PAINS are structural motifs that produce false positives in biochemical

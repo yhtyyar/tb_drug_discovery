@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-
 from src.data.multitask_loader import (
     MultiTaskDataset,
     compute_descriptors,
@@ -17,7 +16,6 @@ from src.models.multitask_qsar import (
     create_multitask_model,
     evaluate_multitask,
 )
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -139,13 +137,13 @@ class TestMultiTaskQSAR:
     def test_predict_binary(self, fitted_model: MultiTaskQSAR) -> None:
         X = np.random.rand(5, N_BITS).astype(np.float32)
         preds = fitted_model.predict(X)
-        for t, arr in preds.items():
+        for _t, arr in preds.items():
             assert set(np.unique(arr)).issubset({0, 1})
 
     def test_predict_uncertainty_shape(self, fitted_model: MultiTaskQSAR) -> None:
         X = np.random.rand(8, N_BITS).astype(np.float32)
         unc = fitted_model.predict_uncertainty(X)
-        for t, arr in unc.items():
+        for _t, arr in unc.items():
             assert arr.shape == (8,)
             assert (arr >= 0).all()
 

@@ -25,9 +25,9 @@ from .predictor import (
 )
 
 __all__ = [
+    "ADMETFilter",
     "ADMETPredictor",
     "ADMETResult",
-    "ADMETFilter",
     "ADMETThresholds",
     "admet_score",
     "batch_admet",

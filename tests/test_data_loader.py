@@ -1,17 +1,17 @@
 """Unit tests for data loading and preprocessing modules."""
 
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
 
-import sys
-from pathlib import Path
-
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from data.chembl_loader import ChEMBLLoader
-from data.descriptor_calculator import DescriptorCalculator
 from data.data_preprocessor import DataPreprocessor
+from data.descriptor_calculator import DescriptorCalculator
 
 
 class TestChEMBLLoader:
@@ -184,7 +184,7 @@ class TestDataPreprocessor:
     def test_split_data(self, preprocessor, sample_data):
         """Test train/val/test splitting."""
         X, y = sample_data
-        X_train, X_val, X_test, y_train, y_val, y_test = preprocessor.split_data(
+        X_train, X_val, X_test, _y_train, _y_val, _y_test = preprocessor.split_data(
             X, y, test_size=0.15, val_size=0.15
         )
 

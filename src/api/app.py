@@ -20,12 +20,11 @@ import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 try:
-    from fastapi import FastAPI, HTTPException, BackgroundTasks, Request, Response
+    from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
     from fastapi.middleware.cors import CORSMiddleware
     from pydantic import BaseModel, Field, validator
 
@@ -40,10 +39,10 @@ from loguru import logger
 # Prometheus metrics (optional — graceful degradation if not installed)
 try:
     from prometheus_client import (
+        CONTENT_TYPE_LATEST,
         Counter,
         Histogram,
         generate_latest,
-        CONTENT_TYPE_LATEST,
     )
 
     _req_counter = Counter(
@@ -65,9 +64,8 @@ except ImportError:
 
 from data.chembl_loader import ChEMBLLoader
 from data.descriptor_calculator import DescriptorCalculator
-from models.qsar_model import QSARModel
-from evaluation.generation_metrics import evaluate_generation
 from evaluation.drift_detector import DescriptorDriftDetector
+from models.qsar_model import QSARModel
 
 # ---------------------------------------------------------------------------
 # Application
@@ -126,7 +124,7 @@ async def prometheus_metrics():
 # Global model registry (lazy loading)
 # ---------------------------------------------------------------------------
 
-_registry: Dict[str, object] = {}
+_registry: dict[str, object] = {}
 _loader = ChEMBLLoader.__new__(ChEMBLLoader)
 _loader.target_id = "CHEMBL1849"
 _loader.min_compounds = 0
@@ -141,7 +139,7 @@ def get_descriptor_calculator() -> DescriptorCalculator:
     return _registry["descriptor_calc"]  # type: ignore
 
 
-def get_qsar_model(model_path: str = "models/qsar_model.pkl") -> Optional[QSARModel]:
+def get_qsar_model(model_path: str = "models/qsar_model.pkl") -> QSARModel | None:
     if "qsar_model" not in _registry:
         p = Path(model_path)
         if p.exists():
@@ -191,7 +189,7 @@ _MAX_SMILES_LEN = 500  # longest drug-like molecule rarely exceeds 200 chars
 
 
 class ActivityRequest(BaseModel):
-    smiles: List[str] = Field(..., min_items=1, max_items=10_000, description="List of SMILES")
+    smiles: list[str] = Field(..., min_items=1, max_items=10_000, description="List of SMILES")
     model_path: str = Field("models/qsar_model.pkl", description="Path to trained QSAR model")
 
     @validator("smiles", each_item=True)
@@ -210,15 +208,15 @@ class ActivityRequest(BaseModel):
 class MoleculeResult(BaseModel):
     smiles: str
     valid: bool
-    canonical_smiles: Optional[str]
-    predicted_pic50: Optional[float]
-    predicted_active: Optional[bool]
-    probability_active: Optional[float]
-    error: Optional[str]
+    canonical_smiles: str | None
+    predicted_pic50: float | None
+    predicted_active: bool | None
+    probability_active: float | None
+    error: str | None
 
 
 class ActivityResponse(BaseModel):
-    results: List[MoleculeResult]
+    results: list[MoleculeResult]
     n_valid: int
     n_predicted: int
     processing_time_s: float
@@ -226,26 +224,24 @@ class ActivityResponse(BaseModel):
 
 class GenerationRequest(BaseModel):
     num_samples: int = Field(100, ge=1, le=5000, description="Number of molecules to generate")
-    training_smiles: Optional[List[str]] = Field(
-        None, description="Training SMILES for novelty calc"
-    )
+    training_smiles: list[str] | None = Field(None, description="Training SMILES for novelty calc")
     temperature: float = Field(1.0, ge=0.1, le=2.0)
 
 
 class GenerationResponse(BaseModel):
-    metrics: Dict[str, float]
+    metrics: dict[str, float]
     n_generated: int
     processing_time_s: float
 
 
 class BatchScreeningRequest(BaseModel):
-    smiles_list: List[str] = Field(..., min_items=1, max_items=100_000)
+    smiles_list: list[str] = Field(..., min_items=1, max_items=100_000)
     activity_threshold: float = Field(7.0, description="pIC50 threshold for 'active' label")
     top_k: int = Field(100, ge=1, le=10_000, description="Return top-K predicted compounds")
 
 
 class BatchScreeningResponse(BaseModel):
-    top_compounds: List[MoleculeResult]
+    top_compounds: list[MoleculeResult]
     n_screened: int
     n_valid: int
     n_predicted_active: int
@@ -257,7 +253,7 @@ class BatchScreeningResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-def _smiles_to_features(smiles: str) -> Optional[np.ndarray]:
+def _smiles_to_features(smiles: str) -> np.ndarray | None:
     """Compute descriptor vector for one SMILES string."""
     calc = get_descriptor_calculator()
     result = calc.calculate(smiles)
@@ -468,7 +464,7 @@ async def generation_metrics_endpoint(request: GenerationRequest):
 
 
 class ADMETRequest(BaseModel):
-    smiles: List[str] = Field(..., min_length=1, max_length=100, description="List of SMILES")
+    smiles: list[str] = Field(..., min_length=1, max_length=100, description="List of SMILES")
 
     @validator("smiles", each_item=True)
     def validate_smiles_len(cls, v: str) -> str:
@@ -488,11 +484,11 @@ class ADMETEndpointResult(BaseModel):
     qed: float
     lipinski_pass: bool
     admet_score: float
-    concerns: List[str]
+    concerns: list[str]
 
 
 class ADMETResponse(BaseModel):
-    results: List[ADMETEndpointResult]
+    results: list[ADMETEndpointResult]
     processing_time_s: float
 
 
@@ -560,8 +556,8 @@ async def predict_admet(request: ADMETRequest):
 
 
 class MultiTaskRequest(BaseModel):
-    smiles: List[str] = Field(..., min_length=1, max_length=500)
-    targets: List[str] = Field(
+    smiles: list[str] = Field(..., min_length=1, max_length=500)
+    targets: list[str] = Field(
         default=["InhA", "KatG", "rpoB", "DprE1", "MmpL3"],
         description="TB targets to predict",
     )
@@ -573,19 +569,19 @@ class MultiTaskRequest(BaseModel):
     @validator("smiles", each_item=True)
     def validate_smiles_len(cls, v: str) -> str:
         if len(v) > 500:
-            raise ValueError(f"SMILES too long")
+            raise ValueError("SMILES too long")
         return v
 
 
 class MultiTaskPrediction(BaseModel):
     smiles: str
-    predictions: Dict[str, float]
-    uncertainties: Dict[str, float]
+    predictions: dict[str, float]
+    uncertainties: dict[str, float]
 
 
 class MultiTaskResponse(BaseModel):
-    results: List[MultiTaskPrediction]
-    targets: List[str]
+    results: list[MultiTaskPrediction]
+    targets: list[str]
     processing_time_s: float
 
 
@@ -600,8 +596,8 @@ async def predict_multitask(request: MultiTaskRequest):
     import os
 
     try:
+        from data.multitask_loader import MultiTaskDataset, compute_descriptors
         from models.multitask_qsar import MultiTaskQSAR
-        from data.multitask_loader import compute_descriptors, MultiTaskDataset
     except ImportError:
         raise HTTPException(status_code=503, detail="MultiTaskQSAR module unavailable")
 
@@ -643,8 +639,8 @@ async def predict_multitask(request: MultiTaskRequest):
 
 
 class SARRequest(BaseModel):
-    smiles: List[str] = Field(..., min_length=2, max_length=1000)
-    activities: List[float] = Field(..., description="pIC50 values (NaN for unknown)")
+    smiles: list[str] = Field(..., min_length=2, max_length=1000)
+    activities: list[float] = Field(..., description="pIC50 values (NaN for unknown)")
     target: str = Field(default="", description="Target name for provenance")
     similarity_threshold: float = Field(default=0.7, ge=0.0, le=1.0)
     activity_threshold: float = Field(default=1.0, ge=0.0)
@@ -660,7 +656,7 @@ class SARCliffResult(BaseModel):
 
 class SARResponse(BaseModel):
     n_cliffs: int
-    cliffs: List[SARCliffResult]
+    cliffs: list[SARCliffResult]
     mean_cliff_score: float
     activity_landscape_index: float
     processing_time_s: float
@@ -676,9 +672,9 @@ async def sar_cliff_analysis(request: SARRequest):
     try:
         from analysis.sar_analysis import (
             SARCliffConfig,
-            detect_sar_cliffs,
-            cliff_summary,
             activity_landscape_index,
+            cliff_summary,
+            detect_sar_cliffs,
         )
     except ImportError:
         raise HTTPException(status_code=503, detail="SAR analysis module unavailable")

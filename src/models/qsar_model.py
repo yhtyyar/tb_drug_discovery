@@ -8,7 +8,7 @@ import hashlib
 import json
 import subprocess
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import joblib
 import numpy as np
@@ -60,7 +60,7 @@ class QSARModel:
         self,
         task: str = "regression",
         n_estimators: int = 100,
-        max_depth: Optional[int] = None,
+        max_depth: int | None = None,
         min_samples_split: int = 2,
         min_samples_leaf: int = 1,
         random_seed: int = 42,
@@ -104,8 +104,8 @@ class QSARModel:
             raise ValueError(f"Unknown task: {task}. Use 'regression' or 'classification'.")
 
         # Storage for training history
-        self.feature_names: Optional[List[str]] = None
-        self.training_metrics: Dict[str, float] = {}
+        self.feature_names: list[str] | None = None
+        self.training_metrics: dict[str, float] = {}
 
         logger.info(f"Initialized {task} QSAR model with {n_estimators} trees")
 
@@ -113,7 +113,7 @@ class QSARModel:
         self,
         X: np.ndarray,
         y: np.ndarray,
-        feature_names: Optional[List[str]] = None,
+        feature_names: list[str] | None = None,
     ) -> "QSARModel":
         """Train the QSAR model.
 
@@ -135,7 +135,7 @@ class QSARModel:
         y_pred = self.model.predict(X)
 
         if self.task == "regression":
-            from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error
+            from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
             self.training_metrics = {
                 "r2_train": float(r2_score(y, y_pred)),
@@ -188,7 +188,7 @@ class QSARModel:
         self,
         X: np.ndarray,
         y: np.ndarray,
-    ) -> Dict[str, float]:
+    ) -> dict[str, float]:
         """Evaluate model on test data.
 
         Args:
@@ -204,7 +204,7 @@ class QSARModel:
         y_pred = self.predict(X)
 
         if self.task == "regression":
-            from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error
+            from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
             metrics = {
                 "r2": float(r2_score(y, y_pred)),
@@ -217,11 +217,11 @@ class QSARModel:
             from sklearn.metrics import (
                 accuracy_score,
                 average_precision_score,
-                roc_auc_score,
+                confusion_matrix,
+                f1_score,
                 precision_score,
                 recall_score,
-                f1_score,
-                confusion_matrix,
+                roc_auc_score,
             )
 
             y_proba = self.predict_proba(X)[:, 1]
@@ -249,7 +249,7 @@ class QSARModel:
         X: np.ndarray,
         y: np.ndarray,
         n_folds: int = 5,
-    ) -> Dict[str, float]:
+    ) -> dict[str, float]:
         """Perform k-fold cross-validation.
 
         Args:
@@ -297,7 +297,7 @@ class QSARModel:
 
     def get_feature_importance(
         self,
-        top_n: Optional[int] = None,
+        top_n: int | None = None,
     ) -> pd.DataFrame:
         """Get feature importance from trained model.
 
@@ -375,7 +375,7 @@ class QSARModel:
     def plot_shap_summary(
         self,
         X: np.ndarray,
-        save_path: Optional[str] = None,
+        save_path: str | None = None,
         max_display: int = 20,
     ) -> None:
         """Generate SHAP summary plot for model interpretation.
@@ -386,8 +386,8 @@ class QSARModel:
             max_display: Number of top features to display.
         """
         try:
-            import shap
             import matplotlib.pyplot as plt
+            import shap
         except ImportError:
             raise ImportError("shap and matplotlib required. Install: pip install shap matplotlib")
 
@@ -406,7 +406,7 @@ class QSARModel:
             plt.close()
             logger.info(f"SHAP summary plot saved to {save_path}")
 
-    def save(self, path: str, X_train: Optional[np.ndarray] = None) -> None:
+    def save(self, path: str, X_train: np.ndarray | None = None) -> None:
         """Save trained model to file with full reproducibility metadata.
 
         Args:
@@ -479,7 +479,7 @@ class QSARModel:
         )
         return instance
 
-    def save_metrics(self, path: str, metrics: Dict[str, float]) -> None:
+    def save_metrics(self, path: str, metrics: dict[str, float]) -> None:
         """Save evaluation metrics to JSON file.
 
         Args:
@@ -493,7 +493,7 @@ class QSARModel:
 
         logger.info(f"Metrics saved to {path}")
 
-    def get_params(self) -> Dict[str, Any]:
+    def get_params(self) -> dict[str, Any]:
         """Get model parameters.
 
         Returns:

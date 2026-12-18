@@ -10,12 +10,9 @@ Tests cover:
 import os
 import tempfile
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
-import numpy as np
 import pytest
-
-from src.docking.protein_prep import ProteinPreparator, TB_TARGETS, prepare_tb_target
+from src.docking.protein_prep import TB_TARGETS, ProteinPreparator
 from src.docking.vina_docker import DockingResult, VinaDocker
 
 
@@ -189,7 +186,7 @@ END
             )
 
             # Check cleaned file
-            with open(clean_path, "r") as f:
+            with open(clean_path) as f:
                 content = f.read()
 
             assert "ALA" in content  # Protein kept
@@ -220,7 +217,7 @@ END
                 pdb_path, remove_water=True, remove_ligands=True, keep_ligand="TCL"
             )
 
-            with open(clean_path, "r") as f:
+            with open(clean_path) as f:
                 content = f.read()
 
             assert "TCL" in content  # Kept ligand
@@ -320,7 +317,7 @@ END
         try:
             chain_a_path = prep.extract_chain(pdb_path, "A")
 
-            with open(chain_a_path, "r") as f:
+            with open(chain_a_path) as f:
                 content = f.read()
 
             # Should only have chain A
@@ -344,7 +341,7 @@ class TestTBTargets:
 
     def test_tb_target_structure(self):
         """Test TB target dictionary structure."""
-        for name, target in TB_TARGETS.items():
+        for _name, target in TB_TARGETS.items():
             assert "pdb_id" in target
             assert "ligand" in target
             assert "chain" in target

@@ -18,8 +18,9 @@ and numpy — no torch required for the BO loop itself.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
-from typing import Callable, Any
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -65,7 +66,7 @@ class GaussianProcess:
         sq_dist = (diff**2).sum(axis=2)
         return self.signal_var * np.exp(-0.5 * sq_dist / self.length_scale**2)
 
-    def fit(self, X: NDArray, y: NDArray) -> "GaussianProcess":
+    def fit(self, X: NDArray, y: NDArray) -> GaussianProcess:
         """Fit GP to training data (X, y)."""
         X = np.asarray(X, dtype=np.float64)
         y = np.asarray(y, dtype=np.float64)
@@ -238,7 +239,7 @@ class BayesianLatentOptimizer:
 
         rewards = self.objective(smiles_init)
 
-        for z, smi, r in zip(z_init, smiles_init, rewards):
+        for z, smi, r in zip(z_init, smiles_init, rewards, strict=False):
             self.z_history.append(z)
             self.smiles_history.append(smi)
             self.reward_history.append(float(r))
@@ -272,7 +273,7 @@ class BayesianLatentOptimizer:
         rewards_next = self.objective(smiles_next)
 
         # Update history
-        for z, smi, r in zip(z_next, smiles_next, rewards_next):
+        for z, smi, r in zip(z_next, smiles_next, rewards_next, strict=False):
             self.z_history.append(z)
             self.smiles_history.append(smi)
             self.reward_history.append(float(r))

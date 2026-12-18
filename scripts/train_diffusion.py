@@ -24,8 +24,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-from torch.utils.data import DataLoader, TensorDataset
 from loguru import logger
+from torch.utils.data import DataLoader, TensorDataset
 
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -145,8 +145,8 @@ def load_latent_data(latent_path: str) -> np.ndarray:
 
 def encode_smiles_to_latent(smiles_list, vae_path: str, device: torch.device) -> np.ndarray:
     """Encode SMILES to latent vectors using VAE."""
-    from src.generation.vae import SmilesVAE
     from src.generation.tokenizer import SmilesTokenizer
+    from src.generation.vae import SmilesVAE
 
     logger.info(f"Loading VAE from {vae_path}")
     vae = SmilesVAE.load(vae_path)

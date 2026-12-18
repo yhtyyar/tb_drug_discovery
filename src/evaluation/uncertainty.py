@@ -18,11 +18,10 @@ Example:
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 import numpy as np
 from loguru import logger
-from sklearn.model_selection import train_test_split
 
 try:
     import torch
@@ -40,7 +39,7 @@ class UncertaintyEstimator(ABC):
     def predict_with_uncertainty(
         self,
         X: np.ndarray,
-    ) -> Tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Predict with uncertainty estimates.
 
         Returns:
@@ -85,8 +84,8 @@ class MCDropout(UncertaintyEstimator):
 
     def predict_with_uncertainty(
         self,
-        X: Union[np.ndarray, torch.Tensor],
-    ) -> Tuple[np.ndarray, np.ndarray]:
+        X: np.ndarray | torch.Tensor,
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Generate predictions with uncertainty using MC Dropout.
 
         Args:
@@ -124,7 +123,7 @@ class MCDropout(UncertaintyEstimator):
 
     def get_epistemic_uncertainty(
         self,
-        X: Union[np.ndarray, torch.Tensor],
+        X: np.ndarray | torch.Tensor,
     ) -> np.ndarray:
         """Get epistemic (model) uncertainty only."""
         _, std = self.predict_with_uncertainty(X)
@@ -154,7 +153,7 @@ class DeepEnsemble(UncertaintyEstimator):
     ):
         self.model_fn = model_fn
         self.n_models = n_models
-        self.models: List[Any] = []
+        self.models: list[Any] = []
         self.is_fitted = False
 
     def fit(
@@ -162,7 +161,7 @@ class DeepEnsemble(UncertaintyEstimator):
         X: np.ndarray,
         y: np.ndarray,
         **fit_kwargs,
-    ) -> "DeepEnsemble":
+    ) -> DeepEnsemble:
         """Train ensemble of models.
 
         Args:
@@ -193,7 +192,7 @@ class DeepEnsemble(UncertaintyEstimator):
     def predict_with_uncertainty(
         self,
         X: np.ndarray,
-    ) -> Tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Predict with ensemble uncertainty.
 
         Args:
@@ -221,7 +220,7 @@ class DeepEnsemble(UncertaintyEstimator):
     def predict_proba_with_uncertainty(
         self,
         X: np.ndarray,
-    ) -> Tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Predict probabilities with uncertainty (classification).
 
         Returns:
@@ -275,8 +274,8 @@ class ConformalPredictor(UncertaintyEstimator):
     ):
         self.model = model
         self.alpha = alpha
-        self.calibration_scores: Optional[np.ndarray] = None
-        self.quantile: Optional[float] = None
+        self.calibration_scores: np.ndarray | None = None
+        self.quantile: float | None = None
 
     def calibrate(
         self,
@@ -304,7 +303,7 @@ class ConformalPredictor(UncertaintyEstimator):
     def predict_with_uncertainty(
         self,
         X: np.ndarray,
-    ) -> Tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Predict with conformal uncertainty.
 
         Returns:
@@ -321,7 +320,7 @@ class ConformalPredictor(UncertaintyEstimator):
     def predict_with_interval(
         self,
         X: np.ndarray,
-    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Predict with confidence intervals.
 
         Returns:
@@ -356,8 +355,8 @@ class ClassificationConformalPredictor:
     def __init__(self, model: Any, alpha: float = 0.1):
         self.model = model
         self.alpha = alpha
-        self.calibration_scores: Optional[np.ndarray] = None
-        self.quantile: Optional[float] = None
+        self.calibration_scores: np.ndarray | None = None
+        self.quantile: float | None = None
 
     def calibrate(
         self,
@@ -377,7 +376,7 @@ class ClassificationConformalPredictor:
 
         logger.info(f"Classification CP calibrated: quantile={self.quantile:.4f}")
 
-    def predict_set(self, X: np.ndarray) -> List[List[int]]:
+    def predict_set(self, X: np.ndarray) -> list[list[int]]:
         """Predict set of possible classes.
 
         Returns:
@@ -401,7 +400,7 @@ class ClassificationConformalPredictor:
     def predict_with_uncertainty(
         self,
         X: np.ndarray,
-    ) -> Tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Predict with set size as uncertainty.
 
         Returns:
@@ -502,7 +501,7 @@ def evaluate_uncertainty_quality(
     y_pred: np.ndarray,
     uncertainty: np.ndarray,
     n_bins: int = 10,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """Evaluate quality of uncertainty estimates.
 
     Metrics:

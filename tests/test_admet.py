@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from src.admet import (
     ADMETFilter,
     ADMETPredictor,
@@ -187,7 +186,7 @@ class TestADMETFilter:
 
     def test_all_smiles_processed(self, admet_filter: ADMETFilter) -> None:
         smiles = [ASPIRIN, CAFFEINE, INVALID]
-        passed, results, reasons = admet_filter.filter(smiles)
+        _passed, results, reasons = admet_filter.filter(smiles)
         assert len(results) == 3
         assert len(reasons) == 3
 

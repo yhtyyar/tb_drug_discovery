@@ -4,8 +4,6 @@ This module calculates RDKit molecular descriptors for QSAR modeling,
 including Lipinski descriptors, topological features, and extended properties.
 """
 
-from typing import Dict, List, Optional, Union
-
 import numpy as np
 import pandas as pd
 from loguru import logger
@@ -104,11 +102,11 @@ class DescriptorCalculator:
         logger.info(f"Initialized calculator with {len(self.descriptors)} descriptors")
 
     @property
-    def descriptor_names(self) -> List[str]:
+    def descriptor_names(self) -> list[str]:
         """Get list of descriptor names."""
         return [name for name, _ in self.descriptors]
 
-    def calculate(self, smiles: str) -> Optional[Dict[str, float]]:
+    def calculate(self, smiles: str) -> dict[str, float] | None:
         """Calculate descriptors for a single molecule.
 
         Args:
@@ -141,7 +139,7 @@ class DescriptorCalculator:
 
     def calculate_batch(
         self,
-        smiles_list: List[str],
+        smiles_list: list[str],
         show_progress: bool = True,
     ) -> pd.DataFrame:
         """Calculate descriptors for multiple molecules.
@@ -166,14 +164,14 @@ class DescriptorCalculator:
                 results.append(desc)
             else:
                 # Create row with NaN for failed molecules
-                row = {name: np.nan for name in self.descriptor_names}
+                row = dict.fromkeys(self.descriptor_names, np.nan)
                 row["smiles"] = smiles
                 results.append(row)
 
         df = pd.DataFrame(results)
 
         # Reorder columns: SMILES first
-        cols = ["smiles"] + self.descriptor_names
+        cols = ["smiles", *self.descriptor_names]
         df = df[cols]
 
         # Report statistics
@@ -212,7 +210,7 @@ class DescriptorCalculator:
 
         return result
 
-    def check_lipinski(self, smiles: str) -> Dict[str, bool]:
+    def check_lipinski(self, smiles: str) -> dict[str, bool]:
         """Check Lipinski Rule of 5 compliance.
 
         Args:
