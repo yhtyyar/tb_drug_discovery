@@ -45,9 +45,10 @@ prometheus-client>=0.20.0
 # DVC for data versioning
 dvc>=3.43.0
 
-# Optional: torch-scatter for efficient GNN operations
-# Install with: pip install torch-scatter -f https://data.pyg.org/whl/torch-2.1.0+cpu.html
-torch-scatter
+# Optional: torch-scatter for efficient GNN operations (not installed by default:
+# it has no PyPI wheels and fails to build from source without torch present).
+# Install with: pip install torch-scatter -f https://data.pyg.org/whl/torch-<version>+cpu.html
+# torch-scatter
 
 # Pre-commit hooks
 pre-commit>=3.6.0

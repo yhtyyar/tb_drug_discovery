@@ -43,7 +43,10 @@ ipykernel>=6.25.0
 # Progress bars
 tqdm>=4.65.0
 
-# Configuration
+# Configuration and API
+pydantic>=2.0.0
+fastapi>=0.110.0
+uvicorn>=0.27.0
 pyyaml>=6.0.0
 python-dotenv>=1.0.0
 
