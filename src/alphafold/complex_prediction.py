@@ -24,7 +24,7 @@ from loguru import logger
 
 try:
     from rdkit import Chem
-    from rdkit.Chem import AllChem, Descriptors
+    from rdkit.Chem import Descriptors
 
     HAS_RDKIT = True
 except ImportError:
@@ -321,40 +321,41 @@ class ComplexPredictor:
         prot_elem = protein_atom["element"]
 
         # Check hydrogen bond
-        if distance < self.cutoffs["hydrogen_bond"]:
-            if self._is_hbond_donor_acceptor(lig_elem, prot_elem):
-                return LigandInteraction(
-                    interaction_type="hydrogen_bond",
-                    ligand_atom=ligand_atom["name"],
-                    protein_residue=f"{protein_atom['residue']}{protein_atom['res_num']}",
-                    protein_atom=protein_atom["name"],
-                    distance=distance,
-                    strength=self._hbond_strength(distance),
-                )
+        if distance < self.cutoffs["hydrogen_bond"] and self._is_hbond_donor_acceptor(
+            lig_elem, prot_elem
+        ):
+            return LigandInteraction(
+                interaction_type="hydrogen_bond",
+                ligand_atom=ligand_atom["name"],
+                protein_residue=f"{protein_atom['residue']}{protein_atom['res_num']}",
+                protein_atom=protein_atom["name"],
+                distance=distance,
+                strength=self._hbond_strength(distance),
+            )
 
         # Check hydrophobic
-        if distance < self.cutoffs["hydrophobic"]:
-            if self._is_hydrophobic(lig_elem, prot_elem):
-                return LigandInteraction(
-                    interaction_type="hydrophobic",
-                    ligand_atom=ligand_atom["name"],
-                    protein_residue=f"{protein_atom['residue']}{protein_atom['res_num']}",
-                    protein_atom=protein_atom["name"],
-                    distance=distance,
-                    strength=self._hydrophobic_strength(distance),
-                )
+        if distance < self.cutoffs["hydrophobic"] and self._is_hydrophobic(lig_elem, prot_elem):
+            return LigandInteraction(
+                interaction_type="hydrophobic",
+                ligand_atom=ligand_atom["name"],
+                protein_residue=f"{protein_atom['residue']}{protein_atom['res_num']}",
+                protein_atom=protein_atom["name"],
+                distance=distance,
+                strength=self._hydrophobic_strength(distance),
+            )
 
         # Check salt bridge
-        if distance < self.cutoffs["salt_bridge"]:
-            if self._is_salt_bridge(ligand_atom, protein_atom):
-                return LigandInteraction(
-                    interaction_type="salt_bridge",
-                    ligand_atom=ligand_atom["name"],
-                    protein_residue=f"{protein_atom['residue']}{protein_atom['res_num']}",
-                    protein_atom=protein_atom["name"],
-                    distance=distance,
-                    strength=0.8,
-                )
+        if distance < self.cutoffs["salt_bridge"] and self._is_salt_bridge(
+            ligand_atom, protein_atom
+        ):
+            return LigandInteraction(
+                interaction_type="salt_bridge",
+                ligand_atom=ligand_atom["name"],
+                protein_residue=f"{protein_atom['residue']}{protein_atom['res_num']}",
+                protein_atom=protein_atom["name"],
+                distance=distance,
+                strength=0.8,
+            )
 
         return None
 

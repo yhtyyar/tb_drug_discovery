@@ -176,7 +176,7 @@ def main():
     # Import modules
     from src.generation.generator import MoleculeGenerator, validate_smiles
     from src.generation.tokenizer import SmilesTokenizer, get_smiles_statistics
-    from src.generation.vae import KLAnnealer, SmilesVAE
+    from src.generation.vae import SmilesVAE
 
     # Step 1: Load data
     logger.info("\nStep 1: Loading data...")
@@ -228,17 +228,6 @@ def main():
     output_dir.mkdir(parents=True, exist_ok=True)
 
     generator = MoleculeGenerator(tokenizer, vae)
-
-    # Create KL Annealer if enabled
-    kl_annealer = None
-    if args.kl_annealing:
-        kl_annealer = KLAnnealer(
-            n_epochs=args.epochs,
-            start=0.0,
-            end=1.0,
-            strategy=args.kl_strategy,
-        )
-        logger.info(f"KL Annealing: {args.kl_strategy} strategy")
 
     history = generator.train(
         smiles_list=valid_smiles,

@@ -24,7 +24,6 @@ import torch.nn.functional as F
 from loguru import logger
 
 try:
-    from torch_geometric.data import Batch
     from torch_geometric.nn import (
         GATv2Conv,
         GINEConv,

@@ -84,7 +84,6 @@ def test_vae_loss_function_with_kl_weight():
     # Test with different KL weights
     loss_0 = vae.loss_function(outputs, targets, mu, logvar, kl_weight=0.0)
     loss_1 = vae.loss_function(outputs, targets, mu, logvar, kl_weight=1.0)
-    loss_half = vae.loss_function(outputs, targets, mu, logvar, kl_weight=0.5)
 
     # With kl_weight=0, KL loss shouldn't contribute
     assert "kl_loss" in loss_0
@@ -285,7 +284,6 @@ def test_vae_no_posterior_collapse():
     # With KL annealing, KL loss should increase over time
     # as the weight increases
     late_kl = np.mean(kl_losses[-10:])
-    early_kl_mean = np.mean(early_kl)
 
     # Late KL should be higher or at least not collapsed
     assert late_kl > 0.01, f"Possible posterior collapse: late KL = {late_kl:.4f}"

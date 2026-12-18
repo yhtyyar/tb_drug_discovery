@@ -413,7 +413,7 @@ class EnsembleModel:
         cls,
         path: str,
         gnn_model_class=None,
-        gnn_model_kwargs: dict = None,
+        gnn_model_kwargs: dict | None = None,
         featurizer=None,
         preprocessor=None,
     ) -> "EnsembleModel":

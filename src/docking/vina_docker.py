@@ -23,7 +23,7 @@ from loguru import logger
 
 try:
     from rdkit import Chem
-    from rdkit.Chem import AllChem, Descriptors
+    from rdkit.Chem import AllChem
 
     HAS_RDKIT = True
 except ImportError:

@@ -11,7 +11,7 @@ from sklearn.datasets import make_classification, make_regression
 
 # Check if optuna is available
 try:
-    import optuna
+    import optuna  # noqa: F401
 
     HAS_OPTUNA = True
 except ImportError:
@@ -117,7 +117,7 @@ class TestQSAROptimizer:
     def test_optimize_xgboost(self, classification_data):
         """Test XGBoost optimization."""
         try:
-            import xgboost
+            import xgboost  # noqa: F401
         except ImportError:
             pytest.skip("XGBoost not installed")
 
@@ -134,7 +134,7 @@ class TestQSAROptimizer:
     def test_optimize_lightgbm(self, classification_data):
         """Test LightGBM optimization."""
         try:
-            import lightgbm
+            import lightgbm  # noqa: F401
         except ImportError:
             pytest.skip("LightGBM not installed")
 

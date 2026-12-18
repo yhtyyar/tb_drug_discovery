@@ -4,7 +4,7 @@ This module provides configuration loading and management utilities.
 """
 
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import yaml
 
@@ -27,7 +27,7 @@ class Config:
     """
 
     # Default configuration values
-    DEFAULTS: dict[str, Any] = {
+    DEFAULTS: ClassVar[dict[str, Any]] = {
         "random_seed": 42,
         "data": {
             "raw_dir": "data/raw",

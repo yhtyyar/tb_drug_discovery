@@ -8,6 +8,7 @@ Update baselines: pytest tests/test_regression.py --update-baselines
 Read baselines from: tests/baselines/regression_baselines.json
 """
 
+import contextlib
 import json
 import sys
 from pathlib import Path
@@ -38,15 +39,13 @@ def save_baselines(data: dict) -> None:
 
 def pytest_addoption(parser):
     """Add --update-baselines flag."""
-    try:
+    with contextlib.suppress(ValueError):  # already added by another conftest
         parser.addoption(
             "--update-baselines",
             action="store_true",
             default=False,
             help="Overwrite regression baselines with current results",
         )
-    except ValueError:
-        pass  # already added by another conftest
 
 
 # ---------------------------------------------------------------------------

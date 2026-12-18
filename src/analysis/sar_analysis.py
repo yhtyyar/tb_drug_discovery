@@ -264,12 +264,12 @@ def find_matched_pairs(
         for i in range(len(entries)):
             for j in range(i + 1, len(entries)):
                 smi_a, sub_a, act_a = entries[i]
-                smi_b, sub_b, act_j = entries[j]
+                smi_b, sub_b, act_b = entries[j]
                 if smi_a == smi_b:
                     continue
                 if sub_a == sub_b:
                     continue
-                delta = act_b = act_j - act_a
+                delta = act_b - act_a
                 pairs.append(
                     MMPair(
                         smiles_a=smi_a,
@@ -277,7 +277,7 @@ def find_matched_pairs(
                         core=core,
                         substituent_a=sub_a,
                         substituent_b=sub_b,
-                        delta_activity=float(act_b),
+                        delta_activity=float(delta),
                         target=target,
                     )
                 )

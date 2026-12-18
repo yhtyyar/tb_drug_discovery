@@ -4,6 +4,8 @@ This module calculates RDKit molecular descriptors for QSAR modeling,
 including Lipinski descriptors, topological features, and extended properties.
 """
 
+from typing import ClassVar
+
 import numpy as np
 import pandas as pd
 from loguru import logger
@@ -11,7 +13,7 @@ from tqdm import tqdm
 
 try:
     from rdkit import Chem
-    from rdkit.Chem import AllChem, Descriptors, Lipinski, rdMolDescriptors
+    from rdkit.Chem import Descriptors
 
     RDKIT_AVAILABLE = True
 except ImportError:
@@ -38,7 +40,7 @@ class DescriptorCalculator:
     """
 
     # Lipinski Rule of 5 descriptors
-    LIPINSKI_DESCRIPTORS = [
+    LIPINSKI_DESCRIPTORS: ClassVar[list] = [
         ("MolWt", Descriptors.MolWt),
         ("LogP", Descriptors.MolLogP),
         ("TPSA", Descriptors.TPSA),
@@ -47,7 +49,7 @@ class DescriptorCalculator:
     ]
 
     # Topological descriptors
-    TOPOLOGICAL_DESCRIPTORS = [
+    TOPOLOGICAL_DESCRIPTORS: ClassVar[list] = [
         ("NumRotatableBonds", Descriptors.NumRotatableBonds),
         ("RingCount", Descriptors.RingCount),
         ("NumAromaticRings", Descriptors.NumAromaticRings),
@@ -58,7 +60,7 @@ class DescriptorCalculator:
     ]
 
     # Extended descriptors
-    EXTENDED_DESCRIPTORS = [
+    EXTENDED_DESCRIPTORS: ClassVar[list] = [
         ("LabuteASA", Descriptors.LabuteASA),
         ("BalabanJ", Descriptors.BalabanJ),
         ("BertzCT", Descriptors.BertzCT),

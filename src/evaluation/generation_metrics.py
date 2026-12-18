@@ -21,7 +21,6 @@ from loguru import logger
 try:
     from rdkit import Chem, DataStructs
     from rdkit.Chem import QED, AllChem, Descriptors
-    from rdkit.Chem.Scaffolds import MurckoScaffold
 
     RDKIT_AVAILABLE = True
 except ImportError:

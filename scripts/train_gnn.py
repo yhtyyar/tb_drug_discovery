@@ -155,10 +155,10 @@ def main():
 
     # Check PyTorch Geometric
     try:
-        from src.gnn.featurizer import MolecularGraphFeaturizer, create_data_loaders
+        import torch_geometric  # noqa: F401
+        from src.gnn.featurizer import create_data_loaders
         from src.gnn.models import create_model
         from src.gnn.trainer import EarlyStopping, GNNTrainer
-        from torch_geometric.loader import DataLoader
     except ImportError as e:
         logger.error(f"PyTorch Geometric not installed: {e}")
         logger.error("Install with: pip install torch-geometric")

@@ -15,12 +15,11 @@ import torch.nn.functional as F
 from loguru import logger
 
 try:
-    from torch_geometric.data import Batch, Data
+    from torch_geometric.data import Data
     from torch_geometric.nn import (
         BatchNorm,
         GATConv,
         GCNConv,
-        LayerNorm,
         NNConv,
         global_add_pool,
         global_max_pool,

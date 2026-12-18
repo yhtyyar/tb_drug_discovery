@@ -5,6 +5,7 @@ from ChEMBL database for QSAR modeling.
 """
 
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 import pandas as pd
@@ -12,7 +13,6 @@ from loguru import logger
 
 try:
     from rdkit import Chem
-    from rdkit.Chem import Descriptors, MolStandardize
 
     RDKIT_AVAILABLE = True
 except ImportError:
@@ -41,14 +41,14 @@ class ChEMBLLoader:
     """
 
     # ChEMBL target IDs for TB enzymes
-    TARGETS = {
+    TARGETS: ClassVar[dict[str, str]] = {
         "InhA": "CHEMBL1849",
         "rpoB": "CHEMBL1790",
         "KatG": "CHEMBL1916",
     }
 
     # Standard activity columns
-    REQUIRED_COLUMNS = ["canonical_smiles", "standard_value", "standard_type"]
+    REQUIRED_COLUMNS: ClassVar[list[str]] = ["canonical_smiles", "standard_value", "standard_type"]
 
     def __init__(
         self,

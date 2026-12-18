@@ -29,9 +29,9 @@ try:
     from pydantic import BaseModel, Field, validator
 
     FASTAPI_AVAILABLE = True
-except ImportError:
+except ImportError as exc:
     FASTAPI_AVAILABLE = False
-    raise ImportError("FastAPI required: pip install fastapi uvicorn")
+    raise ImportError("FastAPI required: pip install fastapi uvicorn") from exc
 
 import numpy as np
 from loguru import logger
@@ -193,6 +193,7 @@ class ActivityRequest(BaseModel):
     model_path: str = Field("models/qsar_model.pkl", description="Path to trained QSAR model")
 
     @validator("smiles", each_item=True)
+    @classmethod
     def validate_smiles_string(cls, v):
         if not v or not v.strip():
             raise ValueError("SMILES must not be empty")
@@ -449,7 +450,6 @@ async def generation_metrics_endpoint(request: GenerationRequest):
     Send your generated SMILES and get back validity, novelty, QED, etc.
     Does NOT run the generative model — you provide the output.
     """
-    t0 = time.time()
     # Placeholder: in production the generative model would run here
     # For now, accept generated SMILES via the training_smiles field and return metrics
     raise HTTPException(
@@ -467,6 +467,7 @@ class ADMETRequest(BaseModel):
     smiles: list[str] = Field(..., min_length=1, max_length=100, description="List of SMILES")
 
     @validator("smiles", each_item=True)
+    @classmethod
     def validate_smiles_len(cls, v: str) -> str:
         if len(v) > 500:
             raise ValueError(f"SMILES too long ({len(v)} > 500 chars)")
@@ -504,8 +505,8 @@ async def predict_admet(request: ADMETRequest):
         from admet.predictor import ADMETPredictor
 
         predictor = ADMETPredictor()
-    except ImportError:
-        raise HTTPException(status_code=503, detail="ADMET module not available")
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail="ADMET module not available") from exc
 
     results = []
     for smi in request.smiles:
@@ -567,6 +568,7 @@ class MultiTaskRequest(BaseModel):
     )
 
     @validator("smiles", each_item=True)
+    @classmethod
     def validate_smiles_len(cls, v: str) -> str:
         if len(v) > 500:
             raise ValueError("SMILES too long")
@@ -598,8 +600,8 @@ async def predict_multitask(request: MultiTaskRequest):
     try:
         from data.multitask_loader import MultiTaskDataset, compute_descriptors
         from models.multitask_qsar import MultiTaskQSAR
-    except ImportError:
-        raise HTTPException(status_code=503, detail="MultiTaskQSAR module unavailable")
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail="MultiTaskQSAR module unavailable") from exc
 
     if not os.path.exists(request.model_path):
         raise HTTPException(
@@ -676,8 +678,8 @@ async def sar_cliff_analysis(request: SARRequest):
             cliff_summary,
             detect_sar_cliffs,
         )
-    except ImportError:
-        raise HTTPException(status_code=503, detail="SAR analysis module unavailable")
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail="SAR analysis module unavailable") from exc
 
     if len(request.smiles) != len(request.activities):
         raise HTTPException(status_code=400, detail="smiles and activities must have equal length")

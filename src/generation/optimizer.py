@@ -23,7 +23,7 @@ from loguru import logger
 
 try:
     from rdkit import Chem
-    from rdkit.Chem import QED, Crippen, Descriptors
+    from rdkit.Chem import QED, Crippen
 
     HAS_RDKIT = True
 except ImportError:
@@ -474,7 +474,7 @@ def calculate_cycle_penalty(mol) -> float:
 def combined_score(
     smiles: str,
     activity_predictor: Callable | None = None,
-    weights: dict[str, float] = None,
+    weights: dict[str, float] | None = None,
 ) -> float:
     """Calculate combined multi-objective score.
 

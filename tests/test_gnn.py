@@ -7,6 +7,7 @@ Tests cover:
 - Ensemble models
 """
 
+import contextlib
 import os
 import tempfile
 
@@ -20,7 +21,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 try:
-    from torch_geometric.data import Batch, Data
+    from torch_geometric.data import Data
     from torch_geometric.loader import DataLoader
 
     HAS_TORCH_GEOMETRIC = True
@@ -28,7 +29,7 @@ except ImportError:
     HAS_TORCH_GEOMETRIC = False
 
 try:
-    from rdkit import Chem
+    import rdkit  # noqa: F401
 
     HAS_RDKIT = True
 except ImportError:
@@ -430,7 +431,6 @@ class TestWithoutDependencies:
     def test_import_guard(self):
         """Test that modules handle missing dependencies gracefully."""
         # This should not raise even without PyTorch Geometric
-        try:
-            from src.gnn import featurizer
-        except ImportError:
-            pass  # Expected if PyTorch Geometric not installed
+        # Expected to fail only if PyTorch Geometric is not installed
+        with contextlib.suppress(ImportError):
+            import src.gnn.featurizer  # noqa: F401

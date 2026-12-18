@@ -15,7 +15,7 @@ import pytest
 import torch
 
 try:
-    from rdkit import Chem
+    import rdkit  # noqa: F401
 
     HAS_RDKIT = True
 except ImportError:

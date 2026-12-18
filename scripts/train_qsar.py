@@ -155,7 +155,7 @@ def split_data(
     target_col: str,
     args: argparse.Namespace,
 ) -> tuple:
-    """Return (X_train, X_test, y_train, y_test, smiles_test)."""
+    """Return (X_train, X_test, y_train, y_test)."""
     X = df[feature_cols].values
     y = df[target_col].values
     smiles = df["smiles"].values
@@ -179,7 +179,6 @@ def split_data(
         # merge val into test for final evaluation (common practice)
         X_test = pd.concat([val_df, test_df])[feature_cols].values
         y_test = pd.concat([val_df, test_df])["__y__"].values
-        smiles_test = pd.concat([val_df, test_df])["smiles"].values
     else:
         logger.info("Using random splitting (80/20)...")
         from sklearn.model_selection import train_test_split

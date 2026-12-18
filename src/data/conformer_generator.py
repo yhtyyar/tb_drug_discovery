@@ -218,7 +218,6 @@ def compute_e3fp_fingerprint(
     Returns n_bits-element binary float32 array.
     """
     try:
-        from rdkit import Chem
         from rdkit.Chem import AllChem
 
         conf = mol.GetConformer(conf_id)
@@ -237,7 +236,6 @@ def compute_e3fp_fingerprint(
             if not atom_indices:
                 continue
             # Morgan hash for atoms in this shell
-            sub_mol_env = Chem.RWMol(mol)
             env_fp = AllChem.GetMorganFingerprintAsBitVect(
                 mol,
                 radius=2,

@@ -17,7 +17,6 @@ from loguru import logger
 
 try:
     from rdkit import Chem
-    from rdkit.Chem import AllChem
     from rdkit.Chem.MolStandardize import rdMolStandardize
 
     RDKIT_AVAILABLE = True

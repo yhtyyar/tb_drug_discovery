@@ -349,10 +349,9 @@ class GNNTrainer:
                         )
 
                 # Early stopping
-                if early_stopping is not None:
-                    if early_stopping(val_loss, self.model):
-                        logger.info(f"Early stopping at epoch {epoch + 1}")
-                        break
+                if early_stopping is not None and early_stopping(val_loss, self.model):
+                    logger.info(f"Early stopping at epoch {epoch + 1}")
+                    break
 
                 # Logging
                 if verbose >= 1:

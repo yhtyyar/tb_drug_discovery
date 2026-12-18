@@ -413,8 +413,6 @@ class MolecularDiffusion(nn.Module):
         Returns:
             Generated latent vectors (and trajectory if requested).
         """
-        device = next(self.parameters()).device
-
         # Use config defaults if not specified
         if guidance_scale is None:
             guidance_scale = self.config.guidance_scale

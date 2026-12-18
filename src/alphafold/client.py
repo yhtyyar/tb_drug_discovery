@@ -38,8 +38,7 @@ import requests
 from loguru import logger
 
 try:
-    from Bio.PDB import PDBIO, PDBParser
-    from Bio.PDB.Structure import Structure
+    import Bio.PDB  # noqa: F401
 
     HAS_BIOPYTHON = True
 except ImportError:

@@ -17,7 +17,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 try:
-    from rdkit import Chem
+    import rdkit  # noqa: F401
 
     RDKIT_AVAILABLE = True
 except ImportError:

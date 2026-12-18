@@ -27,7 +27,7 @@ from loguru import logger
 try:
     import optuna
     from optuna.pruners import HyperbandPruner, MedianPruner
-    from optuna.samplers import CmaEsSampler, TPESampler
+    from optuna.samplers import TPESampler
 
     HAS_OPTUNA = True
 except ImportError:
@@ -174,8 +174,8 @@ class QSAROptimizer:
         """Optimize XGBoost hyperparameters."""
         try:
             import xgboost as xgb
-        except ImportError:
-            raise ImportError("XGBoost required for this optimizer")
+        except ImportError as exc:
+            raise ImportError("XGBoost required for this optimizer") from exc
 
         def objective(trial: optuna.Trial) -> float:
             params = {
@@ -230,8 +230,8 @@ class QSAROptimizer:
         """Optimize LightGBM hyperparameters."""
         try:
             import lightgbm as lgb
-        except ImportError:
-            raise ImportError("LightGBM required for this optimizer")
+        except ImportError as exc:
+            raise ImportError("LightGBM required for this optimizer") from exc
 
         def objective(trial: optuna.Trial) -> float:
             params = {
@@ -407,7 +407,7 @@ class GNNOptimizer:
             early_stopping = EarlyStopping(patience=10, mode="min")
 
             # Train with pruning
-            best_val_metric = float("-inf") if task == "classification" else float("-inf")
+            best_val_metric = float("-inf")
 
             for epoch in range(max_epochs):
                 _train_loss, _train_metrics = trainer.train_epoch(train_loader)

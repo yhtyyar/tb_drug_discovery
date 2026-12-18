@@ -21,7 +21,7 @@ from loguru import logger
 from torch.utils.data import Dataset
 
 try:
-    from torch_geometric.data import Batch, Data
+    from torch_geometric.data import Data
 
     HAS_TORCH_GEOMETRIC = True
 except ImportError:
@@ -30,7 +30,6 @@ except ImportError:
 
 try:
     from rdkit import Chem
-    from rdkit.Chem import AllChem, Descriptors
 
     HAS_RDKIT = True
 except ImportError:

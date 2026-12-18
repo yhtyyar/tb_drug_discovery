@@ -409,7 +409,7 @@ class StackingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
         # Fit base models on full training data for inference
         logger.debug("Fitting base models on full data...")
         self.fitted_base_models = []
-        for name, model in zip(self.model_names, self.base_models, strict=False):
+        for _name, model in zip(self.model_names, self.base_models, strict=False):
             fitted_model = clone(model)
             fitted_model.fit(X, y)
             self.fitted_base_models.append(fitted_model)
@@ -567,7 +567,7 @@ class BlendingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
 
         # Retrain base models on full data for inference
         self.fitted_base_models = []
-        for name, model in zip(self.model_names, self.base_models, strict=False):
+        for _name, model in zip(self.model_names, self.base_models, strict=False):
             fitted = clone(model)
             fitted.fit(X, y)
             self.fitted_base_models.append(fitted)

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 from numpy.typing import NDArray
@@ -352,7 +352,7 @@ class ADMETPredictor:
     """
 
     FP_BITS = 2048
-    CYP_ISOFORMS = ["cyp1a2", "cyp2c9", "cyp2c19", "cyp2d6", "cyp3a4"]
+    CYP_ISOFORMS: ClassVar[list[str]] = ["cyp1a2", "cyp2c9", "cyp2c19", "cyp2d6", "cyp3a4"]
 
     def __init__(self) -> None:
         self._cyp_models: dict[str, _EndpointModel] = {

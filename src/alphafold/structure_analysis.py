@@ -17,9 +17,7 @@ import numpy as np
 from loguru import logger
 
 try:
-    from Bio.PDB import NeighborSearch, PDBParser, Superimposer
-    from Bio.PDB.Atom import Atom
-    from Bio.PDB.Residue import Residue
+    from Bio.PDB import PDBParser, Superimposer
     from Bio.PDB.Structure import Structure
 
     HAS_BIOPYTHON = True

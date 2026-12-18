@@ -321,7 +321,7 @@ END
                 content = f.read()
 
             # Should only have chain A
-            lines = [l for l in content.split("\n") if l.startswith("ATOM")]
+            lines = [ln for ln in content.split("\n") if ln.startswith("ATOM")]
             assert len(lines) == 1
             assert "0.000   0.000   0.000" in lines[0]
 

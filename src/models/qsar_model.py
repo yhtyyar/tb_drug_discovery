@@ -359,8 +359,8 @@ class QSARModel:
 
         try:
             import shap
-        except ImportError:
-            raise ImportError("shap package required. Install: pip install shap")
+        except ImportError as exc:
+            raise ImportError("shap package required. Install: pip install shap") from exc
 
         # Use TreeExplainer for Random Forest (fast, exact)
         explainer = shap.TreeExplainer(self.model)
@@ -388,8 +388,10 @@ class QSARModel:
         try:
             import matplotlib.pyplot as plt
             import shap
-        except ImportError:
-            raise ImportError("shap and matplotlib required. Install: pip install shap matplotlib")
+        except ImportError as exc:
+            raise ImportError(
+                "shap and matplotlib required. Install: pip install shap matplotlib"
+            ) from exc
 
         shap_values = self.explain_shap(X)
 
