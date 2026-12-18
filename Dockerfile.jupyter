@@ -38,4 +38,6 @@ RUN mkdir -p /app/.jupyter
 
 EXPOSE 8888
 
-CMD ["jupyter", "lab", "--ip=0.0.0.0", "--port=8888", "--no-browser", "--allow-root", "--NotebookApp.token=''"]
+# The token is required and comes from the environment (never baked into the image):
+#   docker run -e JUPYTER_TOKEN=<secret> -p 127.0.0.1:8888:8888 ...
+CMD ["sh", "-c", "test -n \"$JUPYTER_TOKEN\" || { echo 'JUPYTER_TOKEN must be set' >&2; exit 1; }; exec jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root"]
