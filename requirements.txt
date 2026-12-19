@@ -15,7 +15,8 @@ scikit-learn>=1.3.0
 joblib>=1.3.0
 
 # Deep Learning (install separately for GPU support)
-torch>=2.0.0
+# <2.10: torch-geometric 2.8 fails to import on torch 2.16 (torch.jit.script removed); tested on 2.9.1
+torch>=2.0.0,<2.10
 torch-geometric>=2.4.0
 
 # Gradient Boosting (for ensemble models)

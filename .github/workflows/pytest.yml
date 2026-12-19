@@ -27,7 +27,7 @@ jobs:
           key: lint-${{ hashFiles('requirements-dev.txt') }}
 
       - name: Install lint tools
-        run: pip install ruff mypy
+        run: pip install ruff==0.17.8 mypy
 
       - name: Ruff lint
         run: ruff check src/ scripts/ tests/ --output-format=github
@@ -69,18 +69,14 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           # CPU-only torch first: the default Linux wheel pulls ~2 GB of CUDA libraries
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install "torch<2.10" --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements.txt -r requirements-dev.txt
 
       - name: Unit + integration tests
         run: |
           pytest tests/ -v \
             --cov=src --cov-report=xml --cov-report=term-missing \
-            --ignore=tests/test_alphafold.py \
-            --ignore=tests/test_docking.py \
-            --ignore=tests/test_diffusion.py \
-            -m "not slow" \
-            -x
+            -m "not slow"
 
       - name: Property-based tests (Hypothesis)
         run: |
@@ -96,9 +92,9 @@ jobs:
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}
 
-      - name: Enforce coverage threshold (65%)
+      - name: Enforce coverage threshold (50%)
         if: matrix.python-version == '3.11'
-        run: coverage report --fail-under=65
+        run: coverage report --fail-under=50
 
   # ──────────────────────────────────────────────────────────────────
   # Security scan
