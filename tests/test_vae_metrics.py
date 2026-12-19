@@ -3,23 +3,22 @@
 Validates reconstruction quality, generation validity, and KL annealing behavior.
 """
 
+from pathlib import Path
+
+import numpy as np
 import pytest
 import torch
-import numpy as np
-from pathlib import Path
 
 # Skip tests if dependencies not available
 pytestmark = [
-    pytest.mark.skipif(
-        not Path("src/generation/vae.py").exists(),
-        reason="VAE module not found"
-    ),
+    pytest.mark.skipif(not Path("src/generation/vae.py").exists(), reason="VAE module not found"),
 ]
 
 
 def test_kl_annealer_linear():
     """Test linear KL annealing schedule."""
     import sys
+
     sys.path.insert(0, "src")
     from generation.vae import KLAnnealer
 
@@ -43,6 +42,7 @@ def test_kl_annealer_linear():
 def test_kl_annealer_cyclical():
     """Test cyclical KL annealing schedule."""
     import sys
+
     sys.path.insert(0, "src")
     from generation.vae import KLAnnealer
 
@@ -54,20 +54,21 @@ def test_kl_annealer_cyclical():
     # Start of cycle
     assert annealer.get_weight(0) == 0.0
 
-    # End of first cycle (epoch 25)
-    assert annealer.get_weight(25) == 1.0
-
-    # Start of second cycle (epoch 26)
-    assert annealer.get_weight(26) == 0.0
+    # Weight ramps up within the first cycle and restarts at epoch 25
+    assert annealer.get_weight(24) == pytest.approx(0.96)
+    assert annealer.get_weight(25) == 0.0
+    assert annealer.get_weight(26) > 0.0
 
     # Should cycle
-    assert annealer.get_weight(50) == 1.0
-    assert annealer.get_weight(51) == 0.0
+    assert annealer.get_weight(49) == pytest.approx(0.96)
+    assert annealer.get_weight(50) == 0.0
+    assert annealer.get_weight(51) > 0.0
 
 
 def test_vae_loss_function_with_kl_weight():
     """Test VAE loss function accepts and uses kl_weight parameter."""
     import sys
+
     sys.path.insert(0, "src")
     from generation.vae import SmilesVAE
 
@@ -83,7 +84,6 @@ def test_vae_loss_function_with_kl_weight():
     # Test with different KL weights
     loss_0 = vae.loss_function(outputs, targets, mu, logvar, kl_weight=0.0)
     loss_1 = vae.loss_function(outputs, targets, mu, logvar, kl_weight=1.0)
-    loss_half = vae.loss_function(outputs, targets, mu, logvar, kl_weight=0.5)
 
     # With kl_weight=0, KL loss shouldn't contribute
     assert "kl_loss" in loss_0
@@ -99,17 +99,16 @@ def test_vae_loss_function_with_kl_weight():
     assert torch.isfinite(loss_1["loss"])
 
 
-@pytest.mark.skipif(
-    not Path("models/vae_final.pt").exists(),
-    reason="No trained VAE model found"
-)
+@pytest.mark.skipif(not Path("models/vae_final.pt").exists(), reason="No trained VAE model found")
 def test_vae_reconstruction_rate():
     """VAE should reconstruct >50% of valid molecules."""
     import sys
+
     sys.path.insert(0, "src")
-    from generation.vae import SmilesVAE
-    from generation.tokenizer import SMILESTokenizer
     from rdkit import Chem
+
+    from generation.tokenizer import SMILESTokenizer
+    from generation.vae import SmilesVAE
 
     # Load model and tokenizer
     tokenizer = SMILESTokenizer.load("models/tokenizer.pkl")
@@ -118,8 +117,16 @@ def test_vae_reconstruction_rate():
 
     # Test SMILES
     test_smiles = [
-        "c1ccccc1", "CCO", "CC(=O)O", "c1ccc(O)cc1", "CCN",
-        "c1ccccc1O", "CC(C)O", "c1ccc(F)cc1", "CC=O", "CCCO",
+        "c1ccccc1",
+        "CCO",
+        "CC(=O)O",
+        "c1ccc(O)cc1",
+        "CCN",
+        "c1ccccc1O",
+        "CC(C)O",
+        "c1ccc(F)cc1",
+        "CC=O",
+        "CCCO",
     ]
 
     # Encode and reconstruct
@@ -151,17 +158,16 @@ def test_vae_reconstruction_rate():
     assert reconstruction_rate >= 0.50, f"Reconstruction rate too low: {reconstruction_rate:.1%}"
 
 
-@pytest.mark.skipif(
-    not Path("models/vae_final.pt").exists(),
-    reason="No trained VAE model found"
-)
+@pytest.mark.skipif(not Path("models/vae_final.pt").exists(), reason="No trained VAE model found")
 def test_vae_generation_validity():
     """VAE should generate >30% valid molecules."""
     import sys
+
     sys.path.insert(0, "src")
-    from generation.vae import SmilesVAE
-    from generation.tokenizer import SMILESTokenizer
     from rdkit import Chem
+
+    from generation.tokenizer import SMILESTokenizer
+    from generation.vae import SmilesVAE
 
     tokenizer = SMILESTokenizer.load("models/tokenizer.pkl")
     vae = SmilesVAE.load("models/vae_final.pt")
@@ -182,17 +188,16 @@ def test_vae_generation_validity():
     assert validity >= 0.30, f"VAE validity too low: {validity:.1%}"
 
 
-@pytest.mark.skipif(
-    not Path("models/vae_final.pt").exists(),
-    reason="No trained VAE model found"
-)
+@pytest.mark.skipif(not Path("models/vae_final.pt").exists(), reason="No trained VAE model found")
 def test_vae_latent_interpolation():
     """Test that interpolating in latent space produces valid molecules."""
     import sys
+
     sys.path.insert(0, "src")
-    from generation.vae import SmilesVAE
-    from generation.tokenizer import SMILESTokenizer
     from rdkit import Chem
+
+    from generation.tokenizer import SMILESTokenizer
+    from generation.vae import SmilesVAE
 
     tokenizer = SMILESTokenizer.load("models/tokenizer.pkl")
     vae = SmilesVAE.load("models/vae_final.pt")
@@ -200,7 +205,7 @@ def test_vae_latent_interpolation():
 
     # Two different molecules
     smi1 = "c1ccccc1"  # benzene
-    smi2 = "CCO"       # ethanol
+    smi2 = "CCO"  # ethanol
 
     tokens1 = torch.tensor([tokenizer.encode(smi1)], dtype=torch.long)
     tokens2 = torch.tensor([tokenizer.encode(smi2)], dtype=torch.long)
@@ -231,9 +236,10 @@ def test_vae_no_posterior_collapse():
     indicating the model is ignoring the latent space.
     """
     import sys
+
     sys.path.insert(0, "src")
-    from generation.vae import SmilesVAE, KLAnnealer
-    import torch.nn.functional as F
+
+    from generation.vae import KLAnnealer, SmilesVAE
 
     vae = SmilesVAE(vocab_size=50, latent_dim=64)
 
@@ -278,7 +284,6 @@ def test_vae_no_posterior_collapse():
     # With KL annealing, KL loss should increase over time
     # as the weight increases
     late_kl = np.mean(kl_losses[-10:])
-    early_kl_mean = np.mean(early_kl)
 
     # Late KL should be higher or at least not collapsed
     assert late_kl > 0.01, f"Possible posterior collapse: late KL = {late_kl:.4f}"

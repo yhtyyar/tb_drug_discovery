@@ -8,6 +8,7 @@ Update baselines: pytest tests/test_regression.py --update-baselines
 Read baselines from: tests/baselines/regression_baselines.json
 """
 
+import contextlib
 import json
 import sys
 from pathlib import Path
@@ -38,20 +39,19 @@ def save_baselines(data: dict) -> None:
 
 def pytest_addoption(parser):
     """Add --update-baselines flag."""
-    try:
+    with contextlib.suppress(ValueError):  # already added by another conftest
         parser.addoption(
             "--update-baselines",
             action="store_true",
             default=False,
             help="Overwrite regression baselines with current results",
         )
-    except ValueError:
-        pass  # already added by another conftest
 
 
 # ---------------------------------------------------------------------------
 # Synthetic dataset (fixed seed → deterministic)
 # ---------------------------------------------------------------------------
+
 
 def make_regression_dataset(n=300, n_features=50, seed=42):
     rng = np.random.RandomState(seed)
@@ -71,12 +71,14 @@ def make_classification_dataset(n=300, n_features=50, seed=42):
 # Regression model baselines
 # ---------------------------------------------------------------------------
 
+
 class TestQSARRegressionBaseline:
     """QSAR regression must maintain R² and RMSE within tolerance."""
 
     @pytest.fixture(scope="class")
     def trained_model(self):
         from models.qsar_model import QSARModel
+
         X, y = make_regression_dataset()
         split = int(0.8 * len(X))
         X_train, X_test = X[:split], X[split:]
@@ -122,6 +124,7 @@ class TestQSARClassificationBaseline:
     @pytest.fixture(scope="class")
     def trained_model(self):
         from models.qsar_model import QSARModel
+
         X, y = make_classification_dataset()
         split = int(0.8 * len(X))
         X_train, X_test = X[:split], X[split:]
@@ -151,12 +154,14 @@ class TestQSARClassificationBaseline:
 # Cross-validation stability
 # ---------------------------------------------------------------------------
 
+
 class TestCVStability:
     """CV std must remain low — high variance signals overfitting or data issues."""
 
     def test_regression_cv_std_stable(self):
-        from evaluation.cross_validation import cross_validate_model
         from sklearn.ensemble import RandomForestRegressor
+
+        from evaluation.cross_validation import cross_validate_model
 
         X, y = make_regression_dataset()
         model = RandomForestRegressor(n_estimators=50, random_state=42)
@@ -167,8 +172,9 @@ class TestCVStability:
         )
 
     def test_classification_cv_std_stable(self):
-        from evaluation.cross_validation import cross_validate_model
         from sklearn.ensemble import RandomForestClassifier
+
+        from evaluation.cross_validation import cross_validate_model
 
         X, y = make_classification_dataset()
         model = RandomForestClassifier(n_estimators=50, random_state=42)

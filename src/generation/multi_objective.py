@@ -9,8 +9,9 @@ Optimizes molecules for multiple properties simultaneously:
 Provides scoring functions and Pareto front utilities.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, List, Set, Optional, Tuple
+
 import numpy as np
 
 
@@ -25,6 +26,7 @@ class MolecularScore:
         sa_score: Synthetic accessibility 1-10 (lower = better).
         novelty: 1.0 if not in training set, else 0.0.
     """
+
     smiles: str
     activity: float
     qed: float
@@ -47,10 +49,10 @@ class MolecularScore:
         sa_normalized = np.clip(sa_normalized, 0, 1)
 
         return (
-            w_activity * self.activity +
-            w_qed * self.qed +
-            w_sa * sa_normalized +
-            w_novelty * self.novelty
+            w_activity * self.activity
+            + w_qed * self.qed
+            + w_sa * sa_normalized
+            + w_novelty * self.novelty
         )
 
     def to_dict(self) -> dict:
@@ -77,9 +79,10 @@ def calculate_sa_score(mol) -> float:
         SA score (1-10, lower = easier to synthesize).
     """
     try:
-        from rdkit.Chem import RDConfig
         import os
         import sys
+
+        from rdkit.Chem import RDConfig
 
         # Add Contrib directory to path
         contrib_path = os.path.join(RDConfig.RDContribDir, "SA_Score")
@@ -87,6 +90,7 @@ def calculate_sa_score(mol) -> float:
             sys.path.append(contrib_path)
 
         import sascorer
+
         return sascorer.calculateScore(mol)
     except Exception:
         # Fallback: return neutral score if SA scorer not available
@@ -94,11 +98,11 @@ def calculate_sa_score(mol) -> float:
 
 
 def score_molecules(
-    smiles_list: List[str],
-    activity_predictor: Callable[[List[str]], np.ndarray],
-    training_smiles: Set[str],
+    smiles_list: list[str],
+    activity_predictor: Callable[[list[str]], np.ndarray],
+    training_smiles: set[str],
     skip_invalid: bool = True,
-) -> List[MolecularScore]:
+) -> list[MolecularScore]:
     """Score generated molecules on all objectives.
 
     Args:
@@ -126,13 +130,15 @@ def score_molecules(
             valid_mols.append(mol)
         elif not skip_invalid:
             # Include with zero scores
-            scores.append(MolecularScore(
-                smiles=smi,
-                activity=0.0,
-                qed=0.0,
-                sa_score=10.0,
-                novelty=0.0,
-            ))
+            scores.append(
+                MolecularScore(
+                    smiles=smi,
+                    activity=0.0,
+                    qed=0.0,
+                    sa_score=10.0,
+                    novelty=0.0,
+                )
+            )
 
     if not valid_mols:
         return scores
@@ -141,7 +147,7 @@ def score_molecules(
     activities = activity_predictor(valid_smiles)
 
     # Calculate scores for each molecule
-    for smi, mol, activity in zip(valid_smiles, valid_mols, activities):
+    for smi, mol, activity in zip(valid_smiles, valid_mols, activities, strict=False):
         # QED (drug-likeness)
         try:
             qed = QED.qed(mol)
@@ -154,18 +160,20 @@ def score_molecules(
         # Novelty
         novelty = 1.0 if smi not in training_smiles else 0.0
 
-        scores.append(MolecularScore(
-            smiles=smi,
-            activity=float(activity),
-            qed=float(qed),
-            sa_score=float(sa),
-            novelty=float(novelty),
-        ))
+        scores.append(
+            MolecularScore(
+                smiles=smi,
+                activity=float(activity),
+                qed=float(qed),
+                sa_score=float(sa),
+                novelty=float(novelty),
+            )
+        )
 
     return scores
 
 
-def select_pareto_optimal(scores: List[MolecularScore]) -> List[MolecularScore]:
+def select_pareto_optimal(scores: list[MolecularScore]) -> list[MolecularScore]:
     """Select Pareto-optimal molecules.
 
     A molecule is Pareto-optimal if no other molecule is better
@@ -189,15 +197,15 @@ def select_pareto_optimal(scores: List[MolecularScore]) -> List[MolecularScore]:
             # s2 dominates s1 if s2 is >= in all objectives and > in at least one
             # (remember: higher activity, qed, novelty = better; lower sa = better)
             if (
-                s2.activity >= s1.activity and
-                s2.qed >= s1.qed and
-                (10 - s2.sa_score) >= (10 - s1.sa_score) and  # inverted SA
-                s2.novelty >= s1.novelty and
-                (
-                    s2.activity > s1.activity or
-                    s2.qed > s1.qed or
-                    s2.sa_score < s1.sa_score or
-                    s2.novelty > s1.novelty
+                s2.activity >= s1.activity
+                and s2.qed >= s1.qed
+                and (10 - s2.sa_score) >= (10 - s1.sa_score)  # inverted SA
+                and s2.novelty >= s1.novelty
+                and (
+                    s2.activity > s1.activity
+                    or s2.qed > s1.qed
+                    or s2.sa_score < s1.sa_score
+                    or s2.novelty > s1.novelty
                 )
             ):
                 dominated = True
@@ -209,13 +217,13 @@ def select_pareto_optimal(scores: List[MolecularScore]) -> List[MolecularScore]:
 
 
 def rank_molecules(
-    scores: List[MolecularScore],
+    scores: list[MolecularScore],
     method: str = "weighted_sum",
     w_activity: float = 0.5,
     w_qed: float = 0.3,
     w_sa: float = 0.1,
     w_novelty: float = 0.1,
-) -> List[Tuple[MolecularScore, float]]:
+) -> list[tuple[MolecularScore, float]]:
     """Rank molecules by specified method.
 
     Args:
@@ -246,12 +254,12 @@ def rank_molecules(
 
 
 def filter_molecules(
-    scores: List[MolecularScore],
-    min_activity: Optional[float] = None,
-    min_qed: Optional[float] = None,
-    max_sa: Optional[float] = None,
+    scores: list[MolecularScore],
+    min_activity: float | None = None,
+    min_qed: float | None = None,
+    max_sa: float | None = None,
     require_novel: bool = False,
-) -> List[MolecularScore]:
+) -> list[MolecularScore]:
     """Filter molecules by thresholds.
 
     Args:

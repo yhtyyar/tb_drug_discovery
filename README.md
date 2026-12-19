@@ -5,14 +5,17 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Tests](https://github.com/yhtyyar/tb_drug_discovery/actions/workflows/pytest.yml/badge.svg)](https://github.com/yhtyyar/tb_drug_discovery/actions)
-[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+[![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-261230.svg)](https://github.com/astral-sh/ruff)
 
-**Personal ML portfolio project** — an integrated pipeline exploring activity
-prediction and de novo design for Mycobacterium tuberculosis enzyme
-inhibitors (InhA, rpoB). Built solo, with heavy AI-assisted (Claude)
-code generation across most modules — see [Status & Known
-Limitations](#-status--known-limitations) below for what's real vs.
-prototype before relying on any number this repo produces.
+**Result so far:** a Random Forest QSAR baseline on 341 ChEMBL InhA compounds reaches ROC-AUC **0.94** on a
+69-compound hold-out and **0.88 ± 0.03** in 5-fold cross-validation (stored in `models/qsar_metrics.json`;
+read the [caveats](#-results) before quoting these numbers). The GNN, generative and docking modules are
+implemented and unit-tested, but not trained or validated on real data.
+
+Built solo as a personal project, with AI assistance (Claude). The test suite (456 tests, CPU only) passes locally
+on Python 3.11. Module-by-module status is in
+[Status & Known Limitations](#-status--known-limitations); the pipeline design is in
+[docs/METHODOLOGY.md](docs/METHODOLOGY.md).
 
 ## 🎯 Project Overview
 
@@ -26,14 +29,27 @@ This project implements:
 - **Active Learning, Multi-task QSAR, ADMET, Knowledge Graph**: exploratory
   modules, see limitations
 
-## 📊 Target Metrics
+## 📊 Results
 
-| Model | Metric | Target |
-|-------|--------|--------|
-| QSAR | ROC-AUC | > 0.75 |
-| GNN | ROC-AUC | > 0.80 |
-| Docking | R² correlation | > 0.50 |
-| Generation | SMILES validity | > 90% |
+QSAR baseline (`scripts/train_qsar.py`): Random Forest (100 trees), 23 RDKit descriptors, active = pIC50 ≥ 6.0,
+341 compounds (272 train / 69 hold-out), seed 42. Values are read from `models/qsar_metrics.json`.
+
+| Metric | Hold-out (n = 69) | 5-fold CV on train (n = 272) |
+|---|---|---|
+| ROC-AUC | 0.941 | 0.880 ± 0.031 |
+| Accuracy | 0.855 | 0.820 ± 0.047 |
+| Precision | 0.781 | 0.821 ± 0.043 |
+| Recall | 0.893 | 0.711 ± 0.090 |
+| F1 | 0.833 | 0.761 ± 0.068 |
+
+![Hold-out confusion matrix and top descriptors](docs/img/qsar_results.png)
+
+*(regenerate with `python scripts/plot_qsar_results.py`)*
+
+**Caveats.** This is a small dataset and a single stored run. The ChEMBL table behind it is not committed, so the
+numbers cannot be reproduced from this repository alone. The metrics file does not record the split strategy; the
+272/69 sizes match a stratified random 80/20 split, which is more optimistic than the scaffold split the script uses
+by default. Targets for the other models (GNN ROC-AUC > 0.80, generation validity > 90%) are not yet backed by results.
 
 ## 🚀 Quick Start
 
@@ -141,12 +157,16 @@ pytest tests/ -v
 pytest tests/ --cov=src --cov-report=html
 ```
 
+Install CPU `torch` (`pip install "torch<2.10" --index-url https://download.pytorch.org/whl/cpu`) before
+`requirements.txt` if you do not need a GPU. Tests that need external tools (AutoDock Vina, Open Babel) or the
+network are skipped with a reason. Line coverage is about 52 %: the core QSAR/data/evaluation code is well covered,
+the exploratory modules much less (`src/pipeline`, `src/utils` are at 0 %).
+
 ## 📚 Documentation
 
-See the `documents/` folder for detailed documentation:
-- `TECHNICAL_SPECIFICATION.md` - Full technical specification
-- `QUICK_START_TODAY.md` - Getting started guide
-- `GIT_WORKFLOW_SETUP.md` - Git workflow and conventions
+- [docs/METHODOLOGY.md](docs/METHODOLOGY.md) — what the pipeline does and why
+- [docs/SETUP.md](docs/SETUP.md) — installation
+- [docs/USAGE_GUIDE.md](docs/USAGE_GUIDE.md) — usage examples
 
 ## 🤝 Contributing
 

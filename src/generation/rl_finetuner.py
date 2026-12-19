@@ -18,10 +18,9 @@ accessibility, and novelty, following REINVENT-style RL for de novo design —
 this is the target design, not the current behavior.
 """
 
+from collections.abc import Callable
+
 import torch
-import torch.nn as nn
-from typing import Callable, List, Dict, Optional
-import numpy as np
 from loguru import logger
 
 
@@ -48,7 +47,7 @@ class REINFORCEFinetuner:
         self,
         generator,
         tokenizer,
-        reward_fn: Callable[[List[str]], List[float]],
+        reward_fn: Callable[[list[str]], list[float]],
         baseline_decay: float = 0.99,
         entropy_coef: float = 0.01,
     ):
@@ -75,7 +74,7 @@ class REINFORCEFinetuner:
         max_length: int = 120,
         temperature: float = 1.0,
         learning_rate: float = 1e-5,
-    ) -> Dict[str, float]:
+    ) -> dict[str, float]:
         """Perform one RL optimization step.
 
         Args:
@@ -108,8 +107,7 @@ class REINFORCEFinetuner:
         # Update baseline (exponential moving average)
         mean_reward = rewards_tensor.mean().item()
         self.baseline = (
-            self.baseline_decay * self.baseline +
-            (1 - self.baseline_decay) * mean_reward
+            self.baseline_decay * self.baseline + (1 - self.baseline_decay) * mean_reward
         )
 
         # Calculate advantages
@@ -150,7 +148,7 @@ class REINFORCEFinetuner:
         self,
         n_samples: int = 100,
         temperature: float = 0.8,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """Generate molecules using the fine-tuned policy.
 
         Args:
@@ -176,8 +174,7 @@ class REINFORCEFinetuner:
         rewards = self.reward_fn(smiles_list)
 
         results = [
-            {"smiles": smi, "reward": rew}
-            for smi, rew in zip(smiles_list, rewards)
+            {"smiles": smi, "reward": rew} for smi, rew in zip(smiles_list, rewards, strict=False)
         ]
 
         # Sort by reward
@@ -202,12 +199,12 @@ class CompositeReward:
 
     def __init__(
         self,
-        activity_predictor: Callable[[List[str]], List[float]],
+        activity_predictor: Callable[[list[str]], list[float]],
         activity_weight: float = 1.0,
         qed_weight: float = 0.5,
         sa_weight: float = -0.1,  # Negative because lower SA is better
         novelty_weight: float = 0.2,
-        training_smiles: Optional[set] = None,
+        training_smiles: set | None = None,
     ):
         self.activity_predictor = activity_predictor
         self.activity_weight = activity_weight
@@ -216,7 +213,7 @@ class CompositeReward:
         self.novelty_weight = novelty_weight
         self.training_smiles = training_smiles or set()
 
-    def __call__(self, smiles_list: List[str]) -> List[float]:
+    def __call__(self, smiles_list: list[str]) -> list[float]:
         """Compute composite rewards for a list of SMILES.
 
         Args:
@@ -233,7 +230,7 @@ class CompositeReward:
         # Predict activity for all
         activities = self.activity_predictor(smiles_list)
 
-        for smi, activity in zip(smiles_list, activities):
+        for smi, activity in zip(smiles_list, activities, strict=False):
             mol = Chem.MolFromSmiles(smi)
 
             if mol is None:
@@ -253,13 +250,16 @@ class CompositeReward:
 
             # SA score component (lower is better, so invert)
             try:
-                from rdkit.Chem import RDConfig
                 import os
                 import sys
+
+                from rdkit.Chem import RDConfig
+
                 contrib_path = os.path.join(RDConfig.RDContribDir, "SA_Score")
                 if contrib_path not in sys.path:
                     sys.path.append(contrib_path)
                 import sascorer
+
                 sa = sascorer.calculateScore(mol)
             except Exception:
                 sa = 5.0  # Neutral if not available
@@ -283,8 +283,8 @@ def create_reward_function(
     qed_weight: float = 0.5,
     sa_weight: float = -0.1,
     novelty_weight: float = 0.2,
-    training_smiles: Optional[set] = None,
-) -> Callable[[List[str]], List[float]]:
+    training_smiles: set | None = None,
+) -> Callable[[list[str]], list[float]]:
     """Factory function to create a composite reward function.
 
     Args:
@@ -299,7 +299,8 @@ def create_reward_function(
     Returns:
         Reward function compatible with REINFORCEFinetuner.
     """
-    def activity_predictor(smiles_list: List[str]) -> List[float]:
+
+    def activity_predictor(smiles_list: list[str]) -> list[float]:
         """Predict activity using QSAR model."""
         # Compute descriptors
         X = descriptor_calculator(smiles_list)

@@ -6,10 +6,9 @@ model retraining might be needed.
 Uses Kolmogorov-Smirnov test for univariate drift detection.
 """
 
-from scipy.stats import ks_2samp
 import numpy as np
-from typing import Dict, List, Optional
 from loguru import logger
+from scipy.stats import ks_2samp
 
 
 class DescriptorDriftDetector:
@@ -33,11 +32,11 @@ class DescriptorDriftDetector:
     def __init__(
         self,
         alpha: float = 0.05,
-        feature_names: Optional[List[str]] = None,
+        feature_names: list[str] | None = None,
     ):
         self.alpha = alpha
         self.feature_names = feature_names
-        self.reference_X_: Optional[np.ndarray] = None
+        self.reference_X_: np.ndarray | None = None
 
     def fit(self, X_reference: np.ndarray) -> "DescriptorDriftDetector":
         """Fit on reference data (e.g., training set).
@@ -52,7 +51,7 @@ class DescriptorDriftDetector:
         logger.info(f"Drift detector fitted on {len(X_reference)} reference samples")
         return self
 
-    def detect(self, X_new: np.ndarray) -> Dict[str, object]:
+    def detect(self, X_new: np.ndarray) -> dict[str, object]:
         """Detect drift in new data.
 
         Args:
@@ -111,7 +110,7 @@ class DescriptorDriftDetector:
 
         return result
 
-    def get_drifted_features(self, X_new: np.ndarray) -> List[str]:
+    def get_drifted_features(self, X_new: np.ndarray) -> list[str]:
         """Get list of feature names with detected drift.
 
         Args:
@@ -133,8 +132,8 @@ class PopulationDriftDetector:
 
     def __init__(self, threshold: float = 3.0):
         self.threshold = threshold
-        self.mean_: Optional[np.ndarray] = None
-        self.cov_inv_: Optional[np.ndarray] = None
+        self.mean_: np.ndarray | None = None
+        self.cov_inv_: np.ndarray | None = None
 
     def fit(self, X_reference: np.ndarray) -> "PopulationDriftDetector":
         """Fit on reference data."""
@@ -161,7 +160,7 @@ class PopulationDriftDetector:
         distances = np.sqrt(np.sum(diff @ self.cov_inv_ * diff, axis=1))
         return distances
 
-    def detect(self, X_new: np.ndarray) -> Dict[str, object]:
+    def detect(self, X_new: np.ndarray) -> dict[str, object]:
         """Detect drift using mean Mahalanobis distance."""
         distances = self.mahalanobis_distance(X_new)
         mean_distance = float(distances.mean())

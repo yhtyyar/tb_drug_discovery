@@ -15,20 +15,20 @@ Example:
     >>> next_compounds = strategy.select(candidates, n_select=10)
 """
 
+from .learner import ActiveLearner
 from .strategies import (
     ActiveLearningStrategy,
-    UncertaintySampling,
-    QueryByCommittee,
-    ExpectedImprovement,
     DiversitySampling,
+    ExpectedImprovement,
+    QueryByCommittee,
+    UncertaintySampling,
 )
-from .learner import ActiveLearner
 
 __all__ = [
-    "ActiveLearningStrategy",
-    "UncertaintySampling",
-    "QueryByCommittee",
-    "ExpectedImprovement",
-    "DiversitySampling",
     "ActiveLearner",
+    "ActiveLearningStrategy",
+    "DiversitySampling",
+    "ExpectedImprovement",
+    "QueryByCommittee",
+    "UncertaintySampling",
 ]

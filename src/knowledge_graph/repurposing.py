@@ -12,11 +12,10 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-import numpy as np
 import pandas as pd
 
+from .embeddings import RotatEEmbedding, TransEEmbedding
 from .graph import EntityType, KnowledgeGraph, RelationType
-from .embeddings import TransEEmbedding, RotatEEmbedding
 
 logger = logging.getLogger(__name__)
 
@@ -124,17 +123,17 @@ class DrugRepurposingEngine:
                 results.append((eid, ent.name, sim))
         return results[:top_k]
 
-    def candidates_to_dataframe(
-        self, candidates: list[RepurposingCandidate]
-    ) -> pd.DataFrame:
-        return pd.DataFrame([
-            {
-                "molecule_id": c.molecule_id,
-                "molecule_name": c.molecule_name,
-                "target_id": c.target_id,
-                "target_name": c.target_name,
-                "relation": c.relation,
-                "score": c.score,
-            }
-            for c in candidates
-        ])
+    def candidates_to_dataframe(self, candidates: list[RepurposingCandidate]) -> pd.DataFrame:
+        return pd.DataFrame(
+            [
+                {
+                    "molecule_id": c.molecule_id,
+                    "molecule_name": c.molecule_name,
+                    "target_id": c.target_id,
+                    "target_name": c.target_name,
+                    "relation": c.relation,
+                    "score": c.score,
+                }
+                for c in candidates
+            ]
+        )

@@ -51,14 +51,13 @@ services:
     image: tb-drug-jupyter:latest
     container_name: tb-drug-jupyter
     ports:
-      - "8888:8888"
+      - "127.0.0.1:8888:8888"  # localhost only
     volumes:
       - ./:/app
       - ./notebooks:/app/notebooks
     environment:
       - JUPYTER_ENABLE_LAB=yes
-      - JUPYTER_TOKEN=  # Empty for no token (dev only)
-    command: jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root
+      - JUPYTER_TOKEN=${JUPYTER_TOKEN:?set JUPYTER_TOKEN to a secret value}
     profiles:
       - jupyter  # Only start when explicitly requested
     deploy:

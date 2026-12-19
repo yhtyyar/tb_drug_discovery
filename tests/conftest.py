@@ -43,11 +43,13 @@ def mini_dataframe():
     """Mini DataFrame mimicking preprocessed ChEMBL output."""
     np.random.seed(42)
     n = len(MINI_SMILES)
-    return pd.DataFrame({
-        "smiles": MINI_SMILES,
-        "pIC50": np.random.uniform(4.0, 9.0, n),
-        "active": np.random.randint(0, 2, n),
-    })
+    return pd.DataFrame(
+        {
+            "smiles": MINI_SMILES,
+            "pIC50": np.random.uniform(4.0, 9.0, n),
+            "active": np.random.randint(0, 2, n),
+        }
+    )
 
 
 @pytest.fixture(scope="session")

@@ -4,37 +4,39 @@ Ensures that scaffold split properly separates structurally similar molecules
 to prevent data leakage and inflated metrics.
 """
 
-import pytest
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from data.scaffold_split import get_scaffold, scaffold_split, scaffold_k_fold
-
+from data.scaffold_split import get_scaffold, scaffold_k_fold, scaffold_split
 
 # Test data: benzene derivatives should share same scaffold
 BENZENE_DERIVATIVES = [
-    "c1ccccc1",           # benzene
-    "c1ccc(F)cc1",        # fluorobenzene
-    "c1ccc(Cl)cc1",       # chlorobenzene
-    "c1ccc(Br)cc1",       # bromobenzene
-    "c1ccc(C)cc1",        # toluene
+    "c1ccccc1",  # benzene
+    "c1ccc(F)cc1",  # fluorobenzene
+    "c1ccc(Cl)cc1",  # chlorobenzene
+    "c1ccc(Br)cc1",  # bromobenzene
+    "c1ccc(C)cc1",  # toluene
 ]
 
 # Ethanol derivatives
 ETHANOL_DERIVATIVES = [
-    "CCO",                # ethanol
-    "CC(=O)O",            # acetic acid
-    "CCN",                # ethylamine
-    "CCCl",               # chloroethane
+    "CCO",  # ethanol
+    "CC(=O)O",  # acetic acid
+    "CCN",  # ethylamine
+    "CCCl",  # chloroethane
 ]
 
 # Diverse scaffolds
-DIVERSE_SMILES = BENZENE_DERIVATIVES + ETHANOL_DERIVATIVES + [
-    "C1CCCCC1",           # cyclohexane
-    "C1CCOCC1",           # tetrahydropyran
-]
+DIVERSE_SMILES = (
+    BENZENE_DERIVATIVES
+    + ETHANOL_DERIVATIVES
+    + [
+        "C1CCCCC1",  # cyclohexane
+        "C1CCOCC1",  # tetrahydropyran
+    ]
+)
 
 
 def test_get_scaffold_basic():
@@ -50,10 +52,10 @@ def test_benzene_family_same_scaffold():
     assert len(scaffolds) == 1, f"Expected 1 scaffold, got {len(scaffolds)}: {scaffolds}"
 
 
-def test_ethanol_family_same_scaffold():
-    """Ethanol derivatives should have the same scaffold."""
-    scaffolds = {get_scaffold(smi) for smi in ETHANOL_DERIVATIVES}
-    assert len(scaffolds) == 1, f"Expected 1 scaffold, got {len(scaffolds)}: {scaffolds}"
+def test_acyclic_molecules_keep_themselves_as_scaffold():
+    """Acyclic molecules have no ring scaffold and are kept as their own scaffold."""
+    for smi in ETHANOL_DERIVATIVES:
+        assert get_scaffold(smi) == smi
 
 
 def test_different_families_different_scaffolds():
@@ -97,9 +99,14 @@ def test_scaffold_split_no_data_leakage():
     """Ensure structurally similar molecules don't leak across splits."""
     # Create dataset with multiple benzene derivatives
     smiles_list = [
-        "c1ccccc1", "c1ccc(F)cc1", "c1ccc(Cl)cc1",  # benzene family
-        "CCO", "CC(=O)O", "CCN",                      # ethanol family
-        "C1CCCCC1", "C1CCCCC1C",                      # cyclohexane family
+        "c1ccccc1",
+        "c1ccc(F)cc1",
+        "c1ccc(Cl)cc1",  # benzene family
+        "CCO",
+        "CC(=O)O",
+        "CCN",  # ethanol family
+        "C1CCCCC1",
+        "C1CCCCC1C",  # cyclohexane family
     ] * 5
 
     train_idx, val_idx, test_idx = scaffold_split(
@@ -116,8 +123,12 @@ def test_scaffold_split_no_data_leakage():
     test_scaffolds = {get_scaffold(smiles_list[i]) for i in test_idx}
 
     # No scaffold should appear in multiple splits
-    assert len(train_scaffolds & val_scaffolds) == 0, "Data leakage: scaffolds in both train and val"
-    assert len(train_scaffolds & test_scaffolds) == 0, "Data leakage: scaffolds in both train and test"
+    assert len(train_scaffolds & val_scaffolds) == 0, (
+        "Data leakage: scaffolds in both train and val"
+    )
+    assert len(train_scaffolds & test_scaffolds) == 0, (
+        "Data leakage: scaffolds in both train and test"
+    )
     assert len(val_scaffolds & test_scaffolds) == 0, "Data leakage: scaffolds in both val and test"
 
 

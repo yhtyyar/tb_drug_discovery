@@ -33,15 +33,18 @@ Example
 from __future__ import annotations
 
 import logging
-from typing import List, Literal, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 logger = logging.getLogger(__name__)
 
 # Lazy imports: transformers / torch are optional heavy dependencies
-_TRANSFORMERS_AVAILABLE: Optional[bool] = None
-_TORCH_AVAILABLE: Optional[bool] = None
+_TRANSFORMERS_AVAILABLE: bool | None = None
+_TORCH_AVAILABLE: bool | None = None
 
 
 def _check_transformers() -> None:
@@ -51,6 +54,7 @@ def _check_transformers() -> None:
     if _TRANSFORMERS_AVAILABLE is None:
         try:
             import transformers  # noqa: F401
+
             _TRANSFORMERS_AVAILABLE = True
         except ImportError:
             _TRANSFORMERS_AVAILABLE = False
@@ -58,6 +62,7 @@ def _check_transformers() -> None:
     if _TORCH_AVAILABLE is None:
         try:
             import torch  # noqa: F401
+
             _TORCH_AVAILABLE = True
         except ImportError:
             _TORCH_AVAILABLE = False
@@ -79,6 +84,7 @@ def _check_transformers() -> None:
 # ---------------------------------------------------------------------------
 # ChemBERTa Featurizer
 # ---------------------------------------------------------------------------
+
 
 class ChemBERTaFeaturizer:
     """Converts SMILES strings to fixed-size embeddings using ChemBERTa.
@@ -129,7 +135,7 @@ class ChemBERTaFeaturizer:
     def __init__(
         self,
         model_name: str = "seyonec/ChemBERTa-zinc-base-v1",
-        device: Optional[str] = None,
+        device: str | None = None,
         batch_size: int = 32,
         pooling: Literal["cls", "mean"] = "cls",
     ) -> None:
@@ -141,6 +147,7 @@ class ChemBERTaFeaturizer:
         if device is None:
             try:
                 import torch
+
                 self.device = "cuda" if torch.cuda.is_available() else "cpu"
             except ImportError:
                 self.device = "cpu"
@@ -149,7 +156,7 @@ class ChemBERTaFeaturizer:
 
         self._model = None
         self._tokenizer = None
-        self.embedding_dim: Optional[int] = None
+        self.embedding_dim: int | None = None
 
     # ------------------------------------------------------------------
     # Model loading (cached)
@@ -163,7 +170,6 @@ class ChemBERTaFeaturizer:
         _check_transformers()
 
         from transformers import AutoModel, AutoTokenizer  # type: ignore
-        import torch
 
         logger.info("Loading ChemBERTa model: %s → %s", self.model_name, self.device)
 
@@ -182,7 +188,7 @@ class ChemBERTaFeaturizer:
     # Core encoding
     # ------------------------------------------------------------------
 
-    def encode(self, smiles_list: List[str]) -> np.ndarray:
+    def encode(self, smiles_list: list[str]) -> np.ndarray:
         """Encode a list of SMILES strings into embedding vectors.
 
         Invalid SMILES (those that cause tokeniser / model errors) are
@@ -210,12 +216,13 @@ class ChemBERTaFeaturizer:
 
         try:
             from tqdm import tqdm
+
             use_tqdm = True
         except ImportError:
             use_tqdm = False
 
         n = len(smiles_list)
-        all_embeddings: List[np.ndarray] = []
+        all_embeddings: list[np.ndarray] = []
 
         batch_iter = range(0, n, self.batch_size)
         if use_tqdm and n > self.batch_size:
@@ -234,9 +241,7 @@ class ChemBERTaFeaturizer:
 
         return np.vstack(all_embeddings).astype(np.float32)
 
-    def encode_with_attention(
-        self, smiles_list: List[str]
-    ) -> Tuple[np.ndarray, List[np.ndarray]]:
+    def encode_with_attention(self, smiles_list: list[str]) -> tuple[np.ndarray, list[np.ndarray]]:
         """Encode SMILES and return both embeddings and attention weights.
 
         Attention weights can be visualised to understand which atoms /
@@ -262,8 +267,8 @@ class ChemBERTaFeaturizer:
         _check_transformers()
         import torch
 
-        embeddings_list: List[np.ndarray] = []
-        attention_list: List[np.ndarray] = []
+        embeddings_list: list[np.ndarray] = []
+        attention_list: list[np.ndarray] = []
 
         with torch.no_grad():
             for smiles in smiles_list:
@@ -277,17 +282,13 @@ class ChemBERTaFeaturizer:
                     )
                     inputs = {k: v.to(self.device) for k, v in inputs.items()}
 
-                    outputs = self._model(
-                        **inputs, output_attentions=True, return_dict=True
-                    )
+                    outputs = self._model(**inputs, output_attentions=True, return_dict=True)
 
                     emb = self._pool(outputs.last_hidden_state)
                     embeddings_list.append(emb.cpu().numpy()[0])
 
                     # Stack attention from all layers: (n_layers, n_heads, seq, seq)
-                    attn_stacked = np.stack(
-                        [a.cpu().numpy()[0] for a in outputs.attentions]
-                    )
+                    attn_stacked = np.stack([a.cpu().numpy()[0] for a in outputs.attentions])
                     attention_list.append(attn_stacked)
 
                 except Exception as exc:
@@ -303,7 +304,7 @@ class ChemBERTaFeaturizer:
     # sklearn compatibility (fit/transform)
     # ------------------------------------------------------------------
 
-    def fit(self, smiles_list: List[str], y=None) -> "ChemBERTaFeaturizer":
+    def fit(self, smiles_list: list[str], y=None) -> ChemBERTaFeaturizer:
         """No-op fit method for sklearn Pipeline compatibility.
 
         ChemBERTa is a pre-trained model; no fitting is performed.
@@ -320,7 +321,7 @@ class ChemBERTaFeaturizer:
         self._load_model()  # Trigger model loading so embedding_dim is set
         return self
 
-    def transform(self, smiles_list: List[str], y=None) -> np.ndarray:
+    def transform(self, smiles_list: list[str], y=None) -> np.ndarray:
         """Transform SMILES to embeddings (calls encode internally).
 
         Parameters
@@ -333,7 +334,7 @@ class ChemBERTaFeaturizer:
         """
         return self.encode(smiles_list)
 
-    def fit_transform(self, smiles_list: List[str], y=None) -> np.ndarray:
+    def fit_transform(self, smiles_list: list[str], y=None) -> np.ndarray:
         """Fit (no-op) and transform in one call."""
         self.fit(smiles_list, y)
         return self.transform(smiles_list)
@@ -342,9 +343,8 @@ class ChemBERTaFeaturizer:
     # Private helpers
     # ------------------------------------------------------------------
 
-    def _encode_batch(self, batch: List[str]) -> np.ndarray:
+    def _encode_batch(self, batch: list[str]) -> np.ndarray:
         """Encode a single batch; returns zero vector for invalid SMILES."""
-        import torch
 
         dim = self.embedding_dim or 384
         batch_embeddings = []
@@ -389,6 +389,7 @@ class ChemBERTaFeaturizer:
 # ChemBERTa QSAR model
 # ---------------------------------------------------------------------------
 
+
 class ChemBERTaQSAR:
     """End-to-end QSAR model using ChemBERTa embeddings.
 
@@ -423,7 +424,7 @@ class ChemBERTaQSAR:
     def __init__(
         self,
         model_name: str = "seyonec/ChemBERTa-zinc-base-v1",
-        device: Optional[str] = None,
+        device: str | None = None,
         batch_size: int = 32,
         pooling: Literal["cls", "mean"] = "cls",
         n_estimators: int = 200,
@@ -455,6 +456,7 @@ class ChemBERTaQSAR:
             )
         else:
             from sklearn.ensemble import RandomForestRegressor
+
             estimator = RandomForestRegressor(
                 n_estimators=n_estimators,
                 random_state=random_seed,
@@ -469,7 +471,7 @@ class ChemBERTaQSAR:
             ]
         )
 
-    def fit(self, smiles_list: List[str], y: np.ndarray) -> "ChemBERTaQSAR":
+    def fit(self, smiles_list: list[str], y: np.ndarray) -> ChemBERTaQSAR:
         """Fit the full pipeline on SMILES strings.
 
         Parameters
@@ -486,7 +488,7 @@ class ChemBERTaQSAR:
         self.classes_ = getattr(self.pipeline.named_steps["model"], "classes_", None)
         return self
 
-    def predict(self, smiles_list: List[str]) -> np.ndarray:
+    def predict(self, smiles_list: list[str]) -> np.ndarray:
         """Predict labels / values.
 
         Parameters
@@ -499,7 +501,7 @@ class ChemBERTaQSAR:
         """
         return self.pipeline.predict(smiles_list)
 
-    def predict_proba(self, smiles_list: List[str]) -> np.ndarray:
+    def predict_proba(self, smiles_list: list[str]) -> np.ndarray:
         """Predict class probabilities (classification only).
 
         Parameters
@@ -514,7 +516,7 @@ class ChemBERTaQSAR:
             raise AttributeError("predict_proba is only available for classification.")
         return self.pipeline.predict_proba(smiles_list)
 
-    def score(self, smiles_list: List[str], y: np.ndarray) -> float:
+    def score(self, smiles_list: list[str], y: np.ndarray) -> float:
         """Return pipeline score (accuracy or R²)."""
         return self.pipeline.score(smiles_list, y)
 
@@ -529,16 +531,17 @@ class ChemBERTaQSAR:
 # Representation comparison utility
 # ---------------------------------------------------------------------------
 
+
 def compare_representations(
-    smiles_list: List[str],
+    smiles_list: list[str],
     y: np.ndarray,
     cv: int = 5,
     random_seed: int = 42,
     scoring: str = "roc_auc",
     n_estimators: int = 100,
     chemberta_model: str = "seyonec/ChemBERTa-zinc-base-v1",
-    chemberta_device: Optional[str] = None,
-) -> "pd.DataFrame":
+    chemberta_device: str | None = None,
+) -> pd.DataFrame:
     """Compare Morgan FP, ECFP4, and ChemBERTa embeddings on a classification task.
 
     Uses stratified k-fold cross-validation to estimate generalisation
@@ -587,7 +590,7 @@ def compare_representations(
         raise ImportError("pandas is required for compare_representations.") from exc
 
     from sklearn.ensemble import RandomForestClassifier
-    from sklearn.model_selection import cross_val_score, StratifiedKFold
+    from sklearn.model_selection import StratifiedKFold, cross_val_score
     from sklearn.pipeline import Pipeline
     from sklearn.preprocessing import RobustScaler
 
@@ -606,25 +609,31 @@ def compare_representations(
     logger.info("Evaluating Morgan FP (2048 bits)...")
     morgan_X = _compute_morgan_fp(smiles_list, n_bits=2048, radius=2)
     morgan_pipe = Pipeline([("scaler", RobustScaler()), ("rf", rf)])
-    morgan_scores = cross_val_score(morgan_pipe, morgan_X, y, cv=cv_splitter, scoring=scoring, n_jobs=-1)
-    results.append({
-        "representation": "Morgan FP (2048)",
-        "mean_score": float(np.mean(morgan_scores)),
-        "std_score": float(np.std(morgan_scores)),
-        "cv_scores": morgan_scores.tolist(),
-    })
+    morgan_scores = cross_val_score(
+        morgan_pipe, morgan_X, y, cv=cv_splitter, scoring=scoring, n_jobs=-1
+    )
+    results.append(
+        {
+            "representation": "Morgan FP (2048)",
+            "mean_score": float(np.mean(morgan_scores)),
+            "std_score": float(np.std(morgan_scores)),
+            "cv_scores": morgan_scores.tolist(),
+        }
+    )
 
     # --- ECFP4 (1024 bits, radius 2, use_features=True) ---
     logger.info("Evaluating ECFP4 (1024 bits)...")
     ecfp_X = _compute_morgan_fp(smiles_list, n_bits=1024, radius=2, use_features=True)
     ecfp_pipe = Pipeline([("scaler", RobustScaler()), ("rf", rf)])
     ecfp_scores = cross_val_score(ecfp_pipe, ecfp_X, y, cv=cv_splitter, scoring=scoring, n_jobs=-1)
-    results.append({
-        "representation": "ECFP4 (1024)",
-        "mean_score": float(np.mean(ecfp_scores)),
-        "std_score": float(np.std(ecfp_scores)),
-        "cv_scores": ecfp_scores.tolist(),
-    })
+    results.append(
+        {
+            "representation": "ECFP4 (1024)",
+            "mean_score": float(np.mean(ecfp_scores)),
+            "std_score": float(np.std(ecfp_scores)),
+            "cv_scores": ecfp_scores.tolist(),
+        }
+    )
 
     # --- ChemBERTa ---
     logger.info("Evaluating ChemBERTa (%s)...", chemberta_model)
@@ -640,20 +649,24 @@ def compare_representations(
         chemberta_scores = cross_val_score(
             chemberta_pipe, chemberta_X, y, cv=cv_splitter, scoring=scoring, n_jobs=-1
         )
-        results.append({
-            "representation": "ChemBERTa CLS",
-            "mean_score": float(np.mean(chemberta_scores)),
-            "std_score": float(np.std(chemberta_scores)),
-            "cv_scores": chemberta_scores.tolist(),
-        })
+        results.append(
+            {
+                "representation": "ChemBERTa CLS",
+                "mean_score": float(np.mean(chemberta_scores)),
+                "std_score": float(np.std(chemberta_scores)),
+                "cv_scores": chemberta_scores.tolist(),
+            }
+        )
     except ImportError as exc:
         logger.warning("Skipping ChemBERTa: %s", exc)
-        results.append({
-            "representation": "ChemBERTa CLS",
-            "mean_score": float("nan"),
-            "std_score": float("nan"),
-            "cv_scores": [],
-        })
+        results.append(
+            {
+                "representation": "ChemBERTa CLS",
+                "mean_score": float("nan"),
+                "std_score": float("nan"),
+                "cv_scores": [],
+            }
+        )
 
     df = pd.DataFrame(results).sort_values("mean_score", ascending=False).reset_index(drop=True)
     return df
@@ -663,8 +676,9 @@ def compare_representations(
 # Internal utility: Morgan / ECFP fingerprints via RDKit
 # ---------------------------------------------------------------------------
 
+
 def _compute_morgan_fp(
-    smiles_list: List[str],
+    smiles_list: list[str],
     n_bits: int = 2048,
     radius: int = 2,
     use_features: bool = False,

@@ -19,11 +19,11 @@ References:
     Guo et al. (2017) — On Calibration of Modern Neural Networks
 """
 
-from typing import Literal, Optional
+from typing import Literal
 
 import numpy as np
 from loguru import logger
-from sklearn.calibration import CalibratedClassifierCV, calibration_curve
+from sklearn.calibration import calibration_curve
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 
@@ -144,23 +144,22 @@ class QSARCalibrator:
         """Predict class labels using calibrated probabilities."""
         return (self.predict_proba(X)[:, 1] >= threshold).astype(int)
 
-    def _expected_calibration_error(
-        self, X: np.ndarray, y: np.ndarray, n_bins: int = 10
-    ) -> float:
+    def _expected_calibration_error(self, X: np.ndarray, y: np.ndarray, n_bins: int = 10) -> float:
         """Compute Expected Calibration Error (ECE) — lower is better."""
         cal_proba = self.predict_proba(X)[:, 1]
-        fraction_of_positives, mean_predicted = calibration_curve(
-            y, cal_proba, n_bins=n_bins, strategy="uniform"
-        )
-        bin_sizes = np.histogram(cal_proba, bins=n_bins, range=(0, 1))[0]
-        # Weighted absolute difference
-        ece = float(np.sum(np.abs(fraction_of_positives - mean_predicted) * bin_sizes)
-                    / len(y))
+        y = np.asarray(y)
+        # Uniform bins on [0, 1]; empty bins contribute nothing. (calibration_curve drops
+        # empty bins, so its output cannot be weighted by a fixed-length histogram.)
+        bin_ids = np.minimum((cal_proba * n_bins).astype(int), n_bins - 1)
+        ece = 0.0
+        for b in range(n_bins):
+            mask = bin_ids == b
+            if mask.any():
+                ece += mask.sum() * abs(y[mask].mean() - cal_proba[mask].mean())
+        ece = float(ece / len(y))
         return ece
 
-    def calibration_report(
-        self, X: np.ndarray, y: np.ndarray, n_bins: int = 10
-    ) -> dict:
+    def calibration_report(self, X: np.ndarray, y: np.ndarray, n_bins: int = 10) -> dict:
         """Return calibration diagnostics.
 
         Returns:

@@ -17,8 +17,9 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 try:
-    from hypothesis import given, settings, assume, HealthCheck
+    from hypothesis import HealthCheck, given, settings
     from hypothesis import strategies as st
+
     HYPOTHESIS_AVAILABLE = True
 except ImportError:
     HYPOTHESIS_AVAILABLE = False
@@ -26,6 +27,7 @@ except ImportError:
 
 try:
     from rdkit import Chem
+
     RDKIT_AVAILABLE = True
 except ImportError:
     RDKIT_AVAILABLE = False
@@ -36,8 +38,14 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 VALID_SMILES = [
-    "CCO", "c1ccccc1", "CC(=O)O", "CCN", "CCCC",
-    "c1ccc(O)cc1", "CC(=O)Nc1ccc(O)cc1", "CN1CCC[C@H]1c1cccnc1",
+    "CCO",
+    "c1ccccc1",
+    "CC(=O)O",
+    "CCN",
+    "CCCC",
+    "c1ccc(O)cc1",
+    "CC(=O)Nc1ccc(O)cc1",
+    "CN1CCC[C@H]1c1cccnc1",
     "CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O",
     "O=C(O)c1ccccc1",
     "Cc1ccc(S(N)(=O)=O)cc1",
@@ -49,6 +57,7 @@ VALID_SMILES = [
 # SMILES validity invariants
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.skipif(not RDKIT_AVAILABLE, reason="RDKit not installed")
 @pytest.mark.skipif(not HYPOTHESIS_AVAILABLE, reason="hypothesis not installed")
 class TestSMILESInvariants:
@@ -59,6 +68,7 @@ class TestSMILESInvariants:
     def test_canonical_smiles_is_idempotent(self, smiles: str):
         """Canonical SMILES of a canonical SMILES must equal itself."""
         from data.chembl_loader import ChEMBLLoader
+
         loader = ChEMBLLoader.__new__(ChEMBLLoader)
         canonical = loader.standardize_smiles(smiles)
         assert canonical is not None
@@ -95,6 +105,7 @@ class TestSMILESInvariants:
 # pIC50 conversion invariants
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.skipif(not HYPOTHESIS_AVAILABLE, reason="hypothesis not installed")
 class TestPIC50Invariants:
     """Mathematical properties of pIC50 = 9 - log10(IC50_nM)."""
@@ -104,6 +115,7 @@ class TestPIC50Invariants:
     def test_pic50_monotone_decreasing(self, ic50_nm: float):
         """Higher IC50 must always give lower pIC50."""
         from data.chembl_loader import ChEMBLLoader
+
         loader = ChEMBLLoader.__new__(ChEMBLLoader)
         p1 = loader.calculate_pic50(ic50_nm)
         p2 = loader.calculate_pic50(ic50_nm * 10)
@@ -114,20 +126,24 @@ class TestPIC50Invariants:
     def test_pic50_range(self, ic50_nm: float):
         """pIC50 must stay in a physically meaningful range (-3 to 15)."""
         from data.chembl_loader import ChEMBLLoader
+
         loader = ChEMBLLoader.__new__(ChEMBLLoader)
         p = loader.calculate_pic50(ic50_nm)
         assert np.isfinite(p)
         assert -3 < p < 20, f"pIC50={p} out of range for IC50={ic50_nm}"
 
-    @given(st.one_of(
-        st.just(0.0),
-        st.just(-1.0),
-        st.floats(max_value=0, allow_nan=True),
-    ))
+    @given(
+        st.one_of(
+            st.just(0.0),
+            st.just(-1.0),
+            st.floats(max_value=0, allow_nan=False),
+        )
+    )
     @settings(max_examples=20)
     def test_non_positive_ic50_returns_nan(self, ic50_nm: float):
         """Non-positive IC50 values must return NaN, not crash."""
         from data.chembl_loader import ChEMBLLoader
+
         loader = ChEMBLLoader.__new__(ChEMBLLoader)
         result = loader.calculate_pic50(ic50_nm)
         assert np.isnan(result), f"Expected NaN for IC50={ic50_nm}, got {result}"
@@ -136,6 +152,7 @@ class TestPIC50Invariants:
 # ---------------------------------------------------------------------------
 # Data splitting invariants
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.skipif(not HYPOTHESIS_AVAILABLE, reason="hypothesis not installed")
 class TestDataSplitInvariants:
@@ -149,10 +166,11 @@ class TestDataSplitInvariants:
     def test_no_data_leakage(self, n: int, seed: int):
         """Train, val and test indices must be disjoint."""
         from data.data_preprocessor import DataPreprocessor
+
         X = np.random.randn(n, 5)
         y = np.random.randn(n)
         prep = DataPreprocessor(random_seed=seed)
-        X_train, X_val, X_test, y_train, y_val, y_test = prep.split_data(X, y)
+        X_train, X_val, X_test, _y_train, _y_val, _y_test = prep.split_data(X, y)
         total = len(X_train) + len(X_val) + len(X_test)
         assert total == n, f"Lost samples: {total} != {n}"
 
@@ -164,6 +182,7 @@ class TestDataSplitInvariants:
     def test_split_reproducibility(self, n: int, seed: int):
         """Same seed must produce identical splits."""
         from data.data_preprocessor import DataPreprocessor
+
         X = np.arange(n * 5).reshape(n, 5).astype(float)
         y = np.arange(n).astype(float)
 
@@ -172,13 +191,14 @@ class TestDataSplitInvariants:
         split1 = p1.split_data(X, y)
         split2 = p2.split_data(X, y)
 
-        for a, b in zip(split1, split2):
+        for a, b in zip(split1, split2, strict=False):
             np.testing.assert_array_equal(a, b)
 
 
 # ---------------------------------------------------------------------------
 # Descriptor invariants
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.skipif(not RDKIT_AVAILABLE, reason="RDKit not installed")
 @pytest.mark.skipif(not HYPOTHESIS_AVAILABLE, reason="hypothesis not installed")
@@ -190,6 +210,7 @@ class TestDescriptorInvariants:
     def test_molecular_weight_positive(self, smiles: str):
         """Molecular weight must be strictly positive for any valid molecule."""
         from data.descriptor_calculator import DescriptorCalculator
+
         calc = DescriptorCalculator(lipinski=True, topological=False, extended=False)
         result = calc.calculate(smiles)
         assert result is not None
@@ -200,6 +221,7 @@ class TestDescriptorInvariants:
     def test_hbd_le_hba(self, smiles: str):
         """H-bond donors cannot exceed H-bond acceptors for these examples."""
         from data.descriptor_calculator import DescriptorCalculator
+
         calc = DescriptorCalculator(lipinski=True, topological=False, extended=False)
         result = calc.calculate(smiles)
         assert result is not None
@@ -212,6 +234,7 @@ class TestDescriptorInvariants:
     def test_descriptors_are_finite(self, smiles: str):
         """All descriptor values must be finite numbers."""
         from data.descriptor_calculator import DescriptorCalculator
+
         calc = DescriptorCalculator(lipinski=True, topological=True, extended=False)
         result = calc.calculate(smiles)
         assert result is not None
@@ -222,6 +245,7 @@ class TestDescriptorInvariants:
 # ---------------------------------------------------------------------------
 # Scaffold split invariants
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.skipif(not RDKIT_AVAILABLE, reason="RDKit not installed")
 @pytest.mark.skipif(not HYPOTHESIS_AVAILABLE, reason="hypothesis not installed")
@@ -240,10 +264,12 @@ class TestScaffoldSplitInvariants:
     def test_scaffold_split_no_data_loss(self, smiles, seed):
         """Scaffold split must cover every input molecule exactly once."""
         from data.scaffold_split import scaffold_split
+
         train, val, test = scaffold_split(smiles, 0.7, 0.15, 0.15, random_seed=seed)
         all_indices = sorted(train + val + test)
-        assert all_indices == list(range(len(smiles))), \
+        assert all_indices == list(range(len(smiles))), (
             "Scaffold split lost or duplicated molecules"
+        )
 
     @given(
         smiles=st.lists(
@@ -256,6 +282,7 @@ class TestScaffoldSplitInvariants:
     def test_scaffold_split_disjoint(self, smiles):
         """Train, val and test sets must not share any index."""
         from data.scaffold_split import scaffold_split
+
         train, val, test = scaffold_split(smiles, 0.7, 0.15, 0.15)
         train_set, val_set, test_set = set(train), set(val), set(test)
         assert not (train_set & val_set), "Train and val overlap"

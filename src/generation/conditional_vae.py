@@ -20,7 +20,7 @@ REINVENTFinetuner : prior-model KL constraint + policy gradient
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -32,17 +32,51 @@ logger = logging.getLogger(__name__)
 # Vocabulary helpers (shared with existing VAE)
 # ---------------------------------------------------------------------------
 
-SMILES_CHARSET = (
-    "PAD SOS EOS UNK "
-    "C N O S F Cl Br I P "
-    "c n o s "
-    "( ) [ ] = # + - . @ / \\ "
-    "1 2 3 4 5 6 7 8 9 0 "
-    "H"
-).split()
+SMILES_CHARSET = [
+    "PAD",
+    "SOS",
+    "EOS",
+    "UNK",
+    "C",
+    "N",
+    "O",
+    "S",
+    "F",
+    "Cl",
+    "Br",
+    "I",
+    "P",
+    "c",
+    "n",
+    "o",
+    "s",
+    "(",
+    ")",
+    "[",
+    "]",
+    "=",
+    "#",
+    "+",
+    "-",
+    ".",
+    "@",
+    "/",
+    "\\",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "0",
+    "H",
+]
 
 CHAR2IDX = {c: i for i, c in enumerate(SMILES_CHARSET)}
-IDX2CHAR = {i: c for i, c in enumerate(SMILES_CHARSET)}
+IDX2CHAR = dict(enumerate(SMILES_CHARSET))
 PAD_IDX = CHAR2IDX["PAD"]
 SOS_IDX = CHAR2IDX["SOS"]
 EOS_IDX = CHAR2IDX["EOS"]
@@ -304,7 +338,7 @@ class ConditionalVAE:
         self,
         smiles_list: list[str],
         conditions: NDArray | None = None,
-    ) -> "ConditionalVAE":
+    ) -> ConditionalVAE:
         """Train the CVAE. Falls back to stub if torch is unavailable."""
         if self._has_torch:
             self._torch_fit(smiles_list, conditions)
@@ -336,7 +370,7 @@ class ConditionalVAE:
         joblib.dump(self, path)
 
     @classmethod
-    def load(cls, path: str) -> "ConditionalVAE":
+    def load(cls, path: str) -> ConditionalVAE:
         import joblib
 
         return joblib.load(path)
@@ -472,9 +506,7 @@ try:
             self.cfg = cfg
             self.embed = nn.Embedding(cfg.vocab_size, cfg.embed_dim, padding_idx=PAD_IDX)
             enc_in = cfg.embed_dim
-            self.encoder_rnn = nn.GRU(
-                enc_in, cfg.hidden_dim, batch_first=True, bidirectional=True
-            )
+            self.encoder_rnn = nn.GRU(enc_in, cfg.hidden_dim, batch_first=True, bidirectional=True)
             self.fc_mu = nn.Linear(2 * cfg.hidden_dim, cfg.latent_dim)
             self.fc_logvar = nn.Linear(2 * cfg.hidden_dim, cfg.latent_dim)
             self.z_to_h = nn.Linear(cfg.latent_dim + cfg.condition_dim, cfg.hidden_dim)
@@ -483,7 +515,7 @@ try:
             self.fc_out = nn.Linear(cfg.hidden_dim, cfg.vocab_size)
             self.dropout = nn.Dropout(cfg.dropout)
 
-        def encode(self, x: "torch.Tensor", c: "torch.Tensor"):
+        def encode(self, x: torch.Tensor, c: torch.Tensor):
             emb = self.dropout(self.embed(x))
             _, h = self.encoder_rnn(emb)
             h = torch.cat([h[0], h[1]], dim=1)
@@ -580,13 +612,13 @@ class REINVENTFinetuner:
             self._mu = np.zeros(cfg.latent_dim, dtype=np.float32)
 
         # Sample latent vectors around the current policy mean
-        noise = self._rng.normal(0, self.noise_std, (self.batch_size, cfg.latent_dim)).astype(np.float32)
+        noise = self._rng.normal(0, self.noise_std, (self.batch_size, cfg.latent_dim)).astype(
+            np.float32
+        )
         z_batch = self._mu + noise
 
         # Decode to SMILES
-        smiles_batch = [
-            self.model.decode(z, condition) for z in z_batch
-        ]
+        smiles_batch = [self.model.decode(z, condition) for z in z_batch]
 
         # Compute rewards
         rewards = np.asarray(self.reward_fn(smiles_batch), dtype=np.float32)
@@ -596,7 +628,7 @@ class REINVENTFinetuner:
         # NES/REINFORCE gradient estimate w.r.t. the policy mean:
         # E[advantage * noise] / noise_std^2 points toward higher reward.
         advantages = (rewards - baseline).reshape(-1, 1)
-        grad_estimate = (advantages * noise).mean(axis=0) / (self.noise_std ** 2)
+        grad_estimate = (advantages * noise).mean(axis=0) / (self.noise_std**2)
 
         # Update mu: ascend the reward gradient, shrink toward the N(0,1)
         # prior by `1/sigma` (the KL(pi_theta || pi_0) penalty).
@@ -606,19 +638,15 @@ class REINVENTFinetuner:
             - (self.learning_rate / self.sigma) * self._mu
         )
 
-        kl_penalty = float((self._mu ** 2).mean()) / self.sigma
+        kl_penalty = float((self._mu**2).mean()) / self.sigma
 
-        logger.debug(
-            "REINVENT step: mean_reward=%.4f kl_penalty=%.4f", mean_reward, kl_penalty
-        )
+        logger.debug("REINVENT step: mean_reward=%.4f kl_penalty=%.4f", mean_reward, kl_penalty)
 
         return {
             "mean_reward": mean_reward,
             "max_reward": float(rewards.max()),
             "kl_penalty": kl_penalty,
-            "n_valid": int(
-                sum(1 for s in smiles_batch if _is_valid_smiles(s))
-            ),
+            "n_valid": int(sum(1 for s in smiles_batch if _is_valid_smiles(s))),
         }
 
     def run(self, n_steps: int | None = None, condition: NDArray | None = None) -> list[dict]:
@@ -631,7 +659,10 @@ class REINVENTFinetuner:
             if (step + 1) % 10 == 0:
                 logger.info(
                     "REINVENT step %d/%d — reward=%.4f valid=%d",
-                    step + 1, n, metrics["mean_reward"], metrics["n_valid"],
+                    step + 1,
+                    n,
+                    metrics["mean_reward"],
+                    metrics["n_valid"],
                 )
         return history
 

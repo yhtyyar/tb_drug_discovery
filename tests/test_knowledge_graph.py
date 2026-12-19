@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import numpy as np
 import pytest
-
 from src.knowledge_graph import (
     DrugRepurposingEngine,
     Entity,
@@ -12,12 +10,9 @@ from src.knowledge_graph import (
     KnowledgeGraph,
     Relation,
     RelationType,
-    RotatEEmbedding,
-    TransEEmbedding,
     train_embeddings,
 )
 from src.knowledge_graph.embeddings import EmbeddingConfig
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -100,7 +95,7 @@ class TestKnowledgeGraph:
         assert "KatG" in names
 
     def test_save_load(self, small_kg: KnowledgeGraph, tmp_path) -> None:
-        from src.knowledge_graph import save_graph, load_graph
+        from src.knowledge_graph import load_graph, save_graph
 
         path = str(tmp_path / "kg.joblib")
         save_graph(small_kg, path)
@@ -132,24 +127,18 @@ class TestTransEEmbedding:
         emb = train_embeddings(small_kg, model="transe", config=tiny_cfg)
         assert emb.get_embedding("NONEXISTENT") is None
 
-    def test_score_returns_float(
-        self, small_kg: KnowledgeGraph, tiny_cfg: EmbeddingConfig
-    ) -> None:
+    def test_score_returns_float(self, small_kg: KnowledgeGraph, tiny_cfg: EmbeddingConfig) -> None:
         emb = train_embeddings(small_kg, model="transe", config=tiny_cfg)
         s = emb.score("M1", "inhibits", "P1")
         assert isinstance(s, float)
 
-    def test_most_similar(
-        self, small_kg: KnowledgeGraph, tiny_cfg: EmbeddingConfig
-    ) -> None:
+    def test_most_similar(self, small_kg: KnowledgeGraph, tiny_cfg: EmbeddingConfig) -> None:
         emb = train_embeddings(small_kg, model="transe", config=tiny_cfg)
         similar = emb.most_similar("M1", top_k=3)
         assert isinstance(similar, list)
         assert all(isinstance(sim, float) for _, sim in similar)
 
-    def test_link_predict(
-        self, small_kg: KnowledgeGraph, tiny_cfg: EmbeddingConfig
-    ) -> None:
+    def test_link_predict(self, small_kg: KnowledgeGraph, tiny_cfg: EmbeddingConfig) -> None:
         emb = train_embeddings(small_kg, model="transe", config=tiny_cfg)
         preds = emb.link_predict("M1", "inhibits", top_k=3)
         assert isinstance(preds, list)
@@ -165,9 +154,7 @@ class TestRotatEEmbedding:
         emb = train_embeddings(small_kg, model="rotate", config=tiny_cfg)
         assert emb.is_fitted
 
-    def test_embedding_shape(
-        self, small_kg: KnowledgeGraph, tiny_cfg: EmbeddingConfig
-    ) -> None:
+    def test_embedding_shape(self, small_kg: KnowledgeGraph, tiny_cfg: EmbeddingConfig) -> None:
         emb = train_embeddings(small_kg, model="rotate", config=tiny_cfg)
         e = emb.get_embedding("M1")
         assert e is not None
@@ -182,9 +169,7 @@ class TestRotatEEmbedding:
 
 class TestDrugRepurposing:
     @pytest.fixture()
-    def engine(
-        self, tb_kg: KnowledgeGraph, tiny_cfg: EmbeddingConfig
-    ) -> DrugRepurposingEngine:
+    def engine(self, tb_kg: KnowledgeGraph, tiny_cfg: EmbeddingConfig) -> DrugRepurposingEngine:
         emb = train_embeddings(tb_kg, model="transe", config=tiny_cfg)
         return DrugRepurposingEngine(tb_kg, emb)
 

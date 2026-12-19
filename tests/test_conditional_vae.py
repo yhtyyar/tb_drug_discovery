@@ -4,19 +4,16 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-
 from src.generation.conditional_vae import (
-    CVAEConfig,
+    SOS_IDX,
+    VOCAB_SIZE,
     ConditionalVAE,
+    CVAEConfig,
     REINVENTFinetuner,
     RewardConfig,
     RewardFunction,
     smiles_to_tokens,
     tokens_to_smiles,
-    VOCAB_SIZE,
-    PAD_IDX,
-    SOS_IDX,
-    EOS_IDX,
 )
 
 ASPIRIN = "CC(=O)Oc1ccccc1C(=O)O"
@@ -133,10 +130,7 @@ class TestRewardFunction:
 
     def test_weights_sum_to_one(self) -> None:
         cfg = RewardConfig()
-        total = (
-            cfg.activity_weight + cfg.admet_weight
-            + cfg.diversity_weight + cfg.novelty_weight
-        )
+        total = cfg.activity_weight + cfg.admet_weight + cfg.diversity_weight + cfg.novelty_weight
         assert abs(total - 1.0) < 1e-6
 
 

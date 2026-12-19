@@ -134,7 +134,7 @@ class _LinearLayer:
 
         if cache["use_batch_stats"]:
             # Exact batch-norm backward (Ioffe & Szegedy, 2015).
-            d_var = (d_zhat * (z - mu) * -0.5 * std ** -3).sum(axis=0)
+            d_var = (d_zhat * (z - mu) * -0.5 * std**-3).sum(axis=0)
             d_mu = (d_zhat * -1.0 / std).sum(axis=0) + d_var * (-2.0 * (z - mu)).mean(axis=0)
             d_z = d_zhat / std + d_var * 2.0 * (z - mu) / n + d_mu / n
         else:
@@ -206,8 +206,7 @@ class MultiTaskQSAR:
         self._head_biases: dict[str, NDArray] = {}
         self._n_features: int = 0
         self._task_types: dict[str, str] = {
-            t: TB_TARGETS[t]["task"] if t in TB_TARGETS else "classification"
-            for t in self.targets
+            t: TB_TARGETS[t]["task"] if t in TB_TARGETS else "classification" for t in self.targets
         }
 
     # ------------------------------------------------------------------
@@ -220,7 +219,7 @@ class MultiTaskQSAR:
         y_dict: dict[str, NDArray],
         X_val: NDArray | None = None,
         y_val_dict: dict[str, NDArray] | None = None,
-    ) -> "MultiTaskQSAR":
+    ) -> MultiTaskQSAR:
         """Train shared encoder + per-target heads with masked BCE loss.
 
         Parameters
@@ -234,7 +233,7 @@ class MultiTaskQSAR:
         cfg = self.config
 
         # Build encoder layers
-        dims = [self._n_features] + cfg.hidden_dims
+        dims = [self._n_features, *cfg.hidden_dims]
         self._encoder = [
             _LinearLayer(dims[i], dims[i + 1], seed=cfg.random_seed + i)
             for i in range(len(dims) - 1)
@@ -297,9 +296,7 @@ class MultiTaskQSAR:
                     probs = _sigmoid(logits)
                     # masked BCE
                     eps = 1e-7
-                    loss_vec = -(
-                        y_b * np.log(probs + eps) + (1 - y_b) * np.log(1 - probs + eps)
-                    )
+                    loss_vec = -(y_b * np.log(probs + eps) + (1 - y_b) * np.log(1 - probs + eps))
                     masked_loss = (loss_vec * m_b).sum() / (m_b.sum() + eps)
                     total_loss += masked_loss
 
@@ -379,9 +376,7 @@ class MultiTaskQSAR:
                 logits = (h @ self._heads[t] + self._head_biases[t]).squeeze(1)
                 all_probs[t].append(_sigmoid(logits))
 
-        return {
-            t: np.stack(all_probs[t], axis=0).std(axis=0) for t in self.targets
-        }
+        return {t: np.stack(all_probs[t], axis=0).std(axis=0) for t in self.targets}
 
     def predict(self, X: NDArray, threshold: float = 0.5) -> dict[str, NDArray]:
         """Binary predictions per target."""
@@ -439,9 +434,7 @@ class MultiTaskQSAR:
             X_perm = X.copy()
             X_perm[:, j] = np.random.permutation(X_perm[:, j])
             perm_proba = self.predict_proba(X_perm, mc_samples=1)
-            drop = np.mean([
-                abs(base_means[t] - perm_proba[t].mean()) for t in self.targets
-            ])
+            drop = np.mean([abs(base_means[t] - perm_proba[t].mean()) for t in self.targets])
             importances[j] = drop
 
         return importances
@@ -457,7 +450,7 @@ class MultiTaskQSAR:
         logger.info("MultiTaskQSAR saved → %s", path)
 
     @classmethod
-    def load(cls, path: str) -> "MultiTaskQSAR":
+    def load(cls, path: str) -> MultiTaskQSAR:
         import joblib
 
         model = joblib.load(path)
@@ -473,9 +466,7 @@ class MultiTaskQSAR:
         if not self.is_fitted:
             raise RuntimeError("Call fit() before predict()")
 
-    def _compute_val_loss(
-        self, X_val: NDArray, y_val_dict: dict[str, NDArray]
-    ) -> float:
+    def _compute_val_loss(self, X_val: NDArray, y_val_dict: dict[str, NDArray]) -> float:
         h = np.asarray(X_val, dtype=np.float32)
         for layer in self._encoder:
             h = layer.forward_inference(h)
@@ -487,15 +478,15 @@ class MultiTaskQSAR:
             if t not in y_val_dict:
                 continue
             arr = np.asarray(y_val_dict[t], dtype=np.float32)
-            binary = np.where(np.isnan(arr), 0.0, (arr >= cfg.activity_threshold).astype(np.float32))
+            binary = np.where(
+                np.isnan(arr), 0.0, (arr >= cfg.activity_threshold).astype(np.float32)
+            )
             mask = (~np.isnan(arr)).astype(np.float32)
             if mask.sum() == 0:
                 continue
             logits = (h @ self._heads[t] + self._head_biases[t]).squeeze(1)
             probs = _sigmoid(logits)
-            loss_vec = -(
-                binary * np.log(probs + eps) + (1 - binary) * np.log(1 - probs + eps)
-            )
+            loss_vec = -(binary * np.log(probs + eps) + (1 - binary) * np.log(1 - probs + eps))
             total += (loss_vec * mask).sum() / (mask.sum() + eps)
             count += 1
         return total / max(count, 1)
@@ -548,7 +539,7 @@ class MultiTaskQSARSklearn:
         self.config = config or MultiTaskConfig()
         self._model = MultiTaskQSAR(targets=self.targets, config=self.config)
 
-    def fit(self, X: NDArray, y: NDArray) -> "MultiTaskQSARSklearn":
+    def fit(self, X: NDArray, y: NDArray) -> MultiTaskQSARSklearn:
         y_dict = {self.primary_target: y}
         self._model.fit(X, y_dict)
         return self
@@ -568,7 +559,7 @@ class MultiTaskQSARSklearn:
             "config": self.config,
         }
 
-    def set_params(self, **params: Any) -> "MultiTaskQSARSklearn":
+    def set_params(self, **params: Any) -> MultiTaskQSARSklearn:
         for k, v in params.items():
             setattr(self, k, v)
         self._model = MultiTaskQSAR(targets=self.targets, config=self.config)

@@ -6,8 +6,6 @@ Predictions outside the AD should be flagged as unreliable.
 """
 
 import numpy as np
-from sklearn.preprocessing import StandardScaler
-from typing import Optional
 
 
 class BoundingBoxAD:
@@ -28,10 +26,10 @@ class BoundingBoxAD:
 
     def __init__(self, k: float = 3.0):
         self.k = k
-        self.lower_: Optional[np.ndarray] = None
-        self.upper_: Optional[np.ndarray] = None
-        self.mean_: Optional[np.ndarray] = None
-        self.std_: Optional[np.ndarray] = None
+        self.lower_: np.ndarray | None = None
+        self.upper_: np.ndarray | None = None
+        self.mean_: np.ndarray | None = None
+        self.std_: np.ndarray | None = None
 
     def fit(self, X_train: np.ndarray) -> "BoundingBoxAD":
         """Fit AD on training data.
@@ -61,7 +59,7 @@ class BoundingBoxAD:
         """
         if self.lower_ is None or self.upper_ is None:
             raise ValueError("AD not fitted. Call fit() first.")
-        inside = np.all((X >= self.lower_) & (X <= self.upper_), axis=1)
+        inside = np.all((self.lower_ <= X) & (self.upper_ >= X), axis=1)
         return inside
 
     def coverage(self, X: np.ndarray) -> float:
@@ -111,8 +109,8 @@ class LeverageAD:
 
     def __init__(self, h_threshold_multiplier: float = 3.0):
         self.h_threshold_multiplier = h_threshold_multiplier
-        self.X_train_: Optional[np.ndarray] = None
-        self.XtX_inv_: Optional[np.ndarray] = None
+        self.X_train_: np.ndarray | None = None
+        self.XtX_inv_: np.ndarray | None = None
         self.h_star_: float = 0.0
         self.n_: int = 0
         self.k_: int = 0

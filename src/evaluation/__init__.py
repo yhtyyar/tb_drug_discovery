@@ -8,54 +8,55 @@ This package provides:
 - Data drift detection
 """
 
-from .metrics import (
-    calculate_metrics,
-    calculate_classification_metrics,
-    get_roc_curve,
-    get_precision_recall_curve,
-    calculate_enrichment_factor,
-    calculate_bedroc,
-)
+from .conformal_prediction import ClassificationConformalPredictor, ConformalPredictor
 from .cross_validation import cross_validate_model, nested_cross_validation
+from .drift_detector import DescriptorDriftDetector
 from .generation_metrics import (
-    evaluate_generation,
-    compute_validity,
     compute_novelty,
+    compute_validity,
+    evaluate_generation,
     filter_pains,
 )
-from .conformal_prediction import ConformalPredictor, ClassificationConformalPredictor
-from .drift_detector import DescriptorDriftDetector
+from .metrics import (
+    calculate_bedroc,
+    calculate_classification_metrics,
+    calculate_enrichment_factor,
+    calculate_metrics,
+    get_precision_recall_curve,
+    get_roc_curve,
+)
 
 try:
     from .uncertainty import (
-        MCDropout,
         DeepEnsemble,
+        MCDropout,
         TemperatureScaling,
         create_uncertainty_estimator,
         evaluate_uncertainty_quality,
     )
+
     _HAS_UNCERTAINTY = True
 except ImportError:
     _HAS_UNCERTAINTY = False
 
 __all__ = [
-    # Metrics
-    "calculate_metrics",
-    "calculate_classification_metrics",
-    "get_roc_curve",
-    "get_precision_recall_curve",
-    "calculate_enrichment_factor",
-    "calculate_bedroc",
-    # Cross-validation
-    "cross_validate_model",
-    "nested_cross_validation",
-    # Generation metrics
-    "evaluate_generation",
-    "compute_validity",
-    "compute_novelty",
-    "filter_pains",
+    "ClassificationConformalPredictor",
     # Uncertainty
     "ConformalPredictor",
-    "ClassificationConformalPredictor",
     "DescriptorDriftDetector",
+    "calculate_bedroc",
+    "calculate_classification_metrics",
+    "calculate_enrichment_factor",
+    # Metrics
+    "calculate_metrics",
+    "compute_novelty",
+    "compute_validity",
+    # Cross-validation
+    "cross_validate_model",
+    # Generation metrics
+    "evaluate_generation",
+    "filter_pains",
+    "get_precision_recall_curve",
+    "get_roc_curve",
+    "nested_cross_validation",
 ]

@@ -4,17 +4,15 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-
 from src.generation.bayesian_optimizer import (
-    BOLSConfig,
     BayesianLatentOptimizer,
+    BOLSConfig,
     GaussianProcess,
     ei_acquisition,
     pi_acquisition,
     ucb_acquisition,
 )
-from src.generation.conditional_vae import CVAEConfig, ConditionalVAE
-
+from src.generation.conditional_vae import ConditionalVAE, CVAEConfig
 
 # ---------------------------------------------------------------------------
 # GaussianProcess
@@ -24,7 +22,9 @@ from src.generation.conditional_vae import CVAEConfig, ConditionalVAE
 class TestGaussianProcess:
     @pytest.fixture()
     def gp(self) -> GaussianProcess:
-        return GaussianProcess(length_scale=1.0, signal_var=1.0, noise_var=1e-3, optimize_hyperparams=False)
+        return GaussianProcess(
+            length_scale=1.0, signal_var=1.0, noise_var=1e-3, optimize_hyperparams=False
+        )
 
     def test_fit_predict_shape(self, gp: GaussianProcess) -> None:
         X_train = np.random.rand(10, 4).astype(np.float32)
@@ -45,7 +45,7 @@ class TestGaussianProcess:
 
     def test_predict_without_fit(self, gp: GaussianProcess) -> None:
         X = np.random.rand(3, 4).astype(np.float32)
-        mu, var = gp.predict(X)
+        mu, _var = gp.predict(X)
         assert mu.shape == (3,)
 
     def test_hyperparams_optimize(self) -> None:
@@ -114,8 +114,12 @@ class TestBayesianLatentOptimizer:
     @pytest.fixture()
     def optimizer(self, tiny_vae: ConditionalVAE) -> BayesianLatentOptimizer:
         cfg = BOLSConfig(
-            n_initial=5, n_iterations=3, n_candidates=20,
-            batch_size=2, latent_dim=8, random_seed=0,
+            n_initial=5,
+            n_iterations=3,
+            n_candidates=20,
+            batch_size=2,
+            latent_dim=8,
+            random_seed=0,
         )
         return BayesianLatentOptimizer(tiny_vae, dummy_objective, config=cfg)
 
@@ -160,16 +164,18 @@ class TestBayesianLatentOptimizer:
     def test_different_acquisitions(self, tiny_vae: ConditionalVAE) -> None:
         for acq in ["ucb", "ei", "pi"]:
             cfg = BOLSConfig(
-                n_initial=4, n_iterations=1, n_candidates=10,
-                batch_size=2, latent_dim=8, acquisition=acq,
+                n_initial=4,
+                n_iterations=1,
+                n_candidates=10,
+                batch_size=2,
+                latent_dim=8,
+                acquisition=acq,
             )
             opt = BayesianLatentOptimizer(tiny_vae, dummy_objective, config=cfg)
             logs = opt.run(n_iterations=1)
             assert len(logs) == 1
 
-    def test_with_seed_smiles(
-        self, optimizer: BayesianLatentOptimizer
-    ) -> None:
+    def test_with_seed_smiles(self, optimizer: BayesianLatentOptimizer) -> None:
         seeds = ["CC(=O)O", "c1ccccc1", "CCN"]
         optimizer.initialize(seed_smiles=seeds)
         assert len(optimizer.smiles_history) >= len(seeds)

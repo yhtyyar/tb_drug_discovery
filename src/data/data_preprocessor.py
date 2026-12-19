@@ -10,7 +10,7 @@ Key design decisions:
 """
 
 from pathlib import Path
-from typing import Dict, List, Literal, Optional, Tuple, Union
+from typing import Literal
 
 import joblib
 import numpy as np
@@ -45,7 +45,7 @@ class DataPreprocessor:
     def __init__(
         self,
         random_seed: int = 42,
-        impute_strategy: Optional[Literal["mean", "median", "zero"]] = "median",
+        impute_strategy: Literal["mean", "median", "zero"] | None = "median",
     ) -> None:
         """
         Args:
@@ -56,7 +56,7 @@ class DataPreprocessor:
         self.random_seed = random_seed
         self.impute_strategy = impute_strategy
         self.scaler = RobustScaler()
-        self._imputer: Optional[SimpleImputer] = None
+        self._imputer: SimpleImputer | None = None
         self._is_fitted = False
 
     # ------------------------------------------------------------------
@@ -65,12 +65,12 @@ class DataPreprocessor:
 
     def split_data(
         self,
-        X: Union[np.ndarray, pd.DataFrame],
-        y: Union[np.ndarray, pd.Series],
+        X: np.ndarray | pd.DataFrame,
+        y: np.ndarray | pd.Series,
         test_size: float = 0.15,
         val_size: float = 0.15,
         stratify: bool = False,
-    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """Split data into train / validation / test sets.
 
         Splitting happens BEFORE any scaling so the scaler can never see
@@ -100,7 +100,8 @@ class DataPreprocessor:
         val_relative = val_size / (1.0 - test_size)
         strat_inner = y_temp if stratify else None
         X_train, X_val, y_train, y_val = train_test_split(
-            X_temp, y_temp,
+            X_temp,
+            y_temp,
             test_size=val_relative,
             random_state=self.random_seed,
             stratify=strat_inner,
@@ -114,11 +115,11 @@ class DataPreprocessor:
 
     def split_data_simple(
         self,
-        X: Union[np.ndarray, pd.DataFrame],
-        y: Union[np.ndarray, pd.Series],
+        X: np.ndarray | pd.DataFrame,
+        y: np.ndarray | pd.Series,
         test_size: float = 0.2,
         stratify: bool = False,
-    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """Simple train/test split (no validation set)."""
         X, y = self._to_numpy(X, y)
         strat = y if stratify else None
@@ -231,18 +232,18 @@ class DataPreprocessor:
     def prepare_for_training(
         self,
         df: pd.DataFrame,
-        feature_cols: List[str],
+        feature_cols: list[str],
         target_col: str = "pIC50",
         test_size: float = 0.15,
         val_size: float = 0.15,
         stratify: bool = False,
         scale: bool = True,
-    ) -> Dict[str, np.ndarray]:
+    ) -> dict[str, np.ndarray]:
         """Full preparation: split → impute → scale, all in one call.
 
         Guarantees correct order: scaler is fit ONLY on X_train.
         """
-        missing = [c for c in feature_cols + [target_col] if c not in df.columns]
+        missing = [c for c in [*feature_cols, target_col] if c not in df.columns]
         if missing:
             raise ValueError(f"Missing columns: {missing}")
 
@@ -280,9 +281,9 @@ class DataPreprocessor:
 
     @staticmethod
     def _to_numpy(
-        X: Union[np.ndarray, pd.DataFrame],
-        y: Union[np.ndarray, pd.Series],
-    ) -> Tuple[np.ndarray, np.ndarray]:
+        X: np.ndarray | pd.DataFrame,
+        y: np.ndarray | pd.Series,
+    ) -> tuple[np.ndarray, np.ndarray]:
         if isinstance(X, pd.DataFrame):
             X = X.values
         if isinstance(y, pd.Series):
@@ -294,9 +295,7 @@ class DataPreprocessor:
         if not (0 < test_size < 1) or not (0 < val_size < 1):
             raise ValueError("test_size and val_size must be in (0, 1)")
         if test_size + val_size >= 1.0:
-            raise ValueError(
-                f"test_size ({test_size}) + val_size ({val_size}) must be < 1.0"
-            )
+            raise ValueError(f"test_size ({test_size}) + val_size ({val_size}) must be < 1.0")
 
     @staticmethod
     def _check_no_nan(X: np.ndarray, context: str) -> None:

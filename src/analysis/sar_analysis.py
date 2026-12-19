@@ -48,7 +48,7 @@ class SARCliff:
 class MMPair:
     smiles_a: str
     smiles_b: str
-    core: str          # common scaffold SMILES
+    core: str  # common scaffold SMILES
     substituent_a: str
     substituent_b: str
     delta_activity: float
@@ -75,7 +75,8 @@ def _compute_fps(smiles_list: list[str], n_bits: int = 1024) -> NDArray:
             mol = Chem.MolFromSmiles(s)
             fps.append(
                 gen.GetFingerprintAsNumPy(mol).astype(np.float32)
-                if mol else np.zeros(n_bits, dtype=np.float32)
+                if mol
+                else np.zeros(n_bits, dtype=np.float32)
             )
         return np.stack(fps)
     except ImportError:
@@ -158,17 +159,19 @@ def detect_sar_cliffs(
 
 
 def cliffs_to_dataframe(cliffs: list[SARCliff]) -> pd.DataFrame:
-    return pd.DataFrame([
-        {
-            "smiles_a": c.smiles_a,
-            "smiles_b": c.smiles_b,
-            "similarity": c.similarity,
-            "delta_activity": c.delta_activity,
-            "cliff_score": c.cliff_score,
-            "target": c.target,
-        }
-        for c in cliffs
-    ])
+    return pd.DataFrame(
+        [
+            {
+                "smiles_a": c.smiles_a,
+                "smiles_b": c.smiles_b,
+                "similarity": c.similarity,
+                "delta_activity": c.delta_activity,
+                "cliff_score": c.cliff_score,
+                "target": c.target,
+            }
+            for c in cliffs
+        ]
+    )
 
 
 def cliff_summary(cliffs: list[SARCliff]) -> dict[str, Any]:
@@ -204,7 +207,7 @@ def _fragment_molecule(smiles: str) -> list[tuple[str, str]]:
     """
     try:
         from rdkit import Chem
-        from rdkit.Chem import BRICS, AllChem
+        from rdkit.Chem import BRICS
 
         mol = Chem.MolFromSmiles(smiles)
         if mol is None:
@@ -239,7 +242,7 @@ def find_matched_pairs(
     # Build core → [(smiles, substituent, activity)] index
     core_map: dict[str, list[tuple[str, str, float]]] = {}
 
-    for smi, act in zip(smiles_list, activities):
+    for smi, act in zip(smiles_list, activities, strict=False):
         if np.isnan(float(act)):
             continue
         for core, sub in _fragment_molecule(smi):
@@ -261,12 +264,12 @@ def find_matched_pairs(
         for i in range(len(entries)):
             for j in range(i + 1, len(entries)):
                 smi_a, sub_a, act_a = entries[i]
-                smi_b, sub_b, act_j = entries[j]
+                smi_b, sub_b, act_b = entries[j]
                 if smi_a == smi_b:
                     continue
                 if sub_a == sub_b:
                     continue
-                delta = act_b = act_j - act_a
+                delta = act_b - act_a
                 pairs.append(
                     MMPair(
                         smiles_a=smi_a,
@@ -274,7 +277,7 @@ def find_matched_pairs(
                         core=core,
                         substituent_a=sub_a,
                         substituent_b=sub_b,
-                        delta_activity=float(act_b),
+                        delta_activity=float(delta),
                         target=target,
                     )
                 )
@@ -284,19 +287,21 @@ def find_matched_pairs(
 
 
 def mmp_to_dataframe(pairs: list[MMPair]) -> pd.DataFrame:
-    return pd.DataFrame([
-        {
-            "smiles_a": p.smiles_a,
-            "smiles_b": p.smiles_b,
-            "core": p.core,
-            "substituent_a": p.substituent_a,
-            "substituent_b": p.substituent_b,
-            "delta_activity": p.delta_activity,
-            "transformation": p.transformation,
-            "target": p.target,
-        }
-        for p in pairs
-    ])
+    return pd.DataFrame(
+        [
+            {
+                "smiles_a": p.smiles_a,
+                "smiles_b": p.smiles_b,
+                "core": p.core,
+                "substituent_a": p.substituent_a,
+                "substituent_b": p.substituent_b,
+                "delta_activity": p.delta_activity,
+                "transformation": p.transformation,
+                "target": p.target,
+            }
+            for p in pairs
+        ]
+    )
 
 
 def transformation_summary(pairs: list[MMPair]) -> pd.DataFrame:

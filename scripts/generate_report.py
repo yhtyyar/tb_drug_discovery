@@ -274,10 +274,18 @@ def generate_html_report(df: pd.DataFrame, output_path: Path) -> None:
     # Calculate summary statistics
     total_models = len(df)
     qsar_count = len([m for m in df.get("model", []) if "qsar" in str(m).lower()])
-    gen_count = len([m for m in df.get("model", []) if any(x in str(m).lower() for x in ["vae", "diffusion", "gen"])])
+    gen_count = len(
+        [
+            m
+            for m in df.get("model", [])
+            if any(x in str(m).lower() for x in ["vae", "diffusion", "gen"])
+        ]
+    )
 
     avg_validity = df.get("validity", pd.Series([0])).mean() if "validity" in df.columns else 0
-    validity_class = "success" if avg_validity >= 0.9 else "warning" if avg_validity >= 0.7 else "danger"
+    validity_class = (
+        "success" if avg_validity >= 0.9 else "warning" if avg_validity >= 0.7 else "danger"
+    )
 
     # Format DataFrame for display
     display_df = df.copy()
@@ -341,16 +349,18 @@ def generate_markdown_report(df: pd.DataFrame, output_path: Path) -> None:
         lines.append(df.to_markdown(index=False))
         lines.append("")
 
-    lines.extend([
-        "## Notes",
-        "",
-        "- ROC-AUC: Area Under ROC Curve (classification)",
-        "- PR-AUC: Area Under Precision-Recall Curve (classification, imbalanced data)",
-        "- R²: Coefficient of determination (regression)",
-        "- Validity: Fraction of generated SMILES that are chemically valid",
-        "- Uniqueness: Fraction of valid SMILES that are unique",
-        "- Novelty: Fraction of unique SMILES not in training set",
-    ])
+    lines.extend(
+        [
+            "## Notes",
+            "",
+            "- ROC-AUC: Area Under ROC Curve (classification)",
+            "- PR-AUC: Area Under Precision-Recall Curve (classification, imbalanced data)",
+            "- R²: Coefficient of determination (regression)",
+            "- Validity: Fraction of generated SMILES that are chemically valid",
+            "- Uniqueness: Fraction of valid SMILES that are unique",
+            "- Novelty: Fraction of unique SMILES not in training set",
+        ]
+    )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w") as f:
@@ -409,4 +419,5 @@ def main():
 
 if __name__ == "__main__":
     import sys
+
     sys.exit(main())

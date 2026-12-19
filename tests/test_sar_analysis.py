@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-
 from src.analysis import (
     SARCliffConfig,
-    MMPConfig,
     activity_landscape_index,
     cliff_summary,
     cliffs_to_dataframe,
@@ -19,10 +17,10 @@ from src.analysis import (
 )
 
 SMILES = [
-    "CC(=O)Oc1ccccc1C(=O)O",   # aspirin
-    "CC(=O)Oc1ccccc1C(=O)N",   # aspirin amide analogue (similar)
+    "CC(=O)Oc1ccccc1C(=O)O",  # aspirin
+    "CC(=O)Oc1ccccc1C(=O)N",  # aspirin amide analogue (similar)
     "Cn1cnc2N(C)C(=O)N(C)C(=O)c12",  # caffeine (dissimilar)
-    "c1ccc(N)cc1",              # aniline
+    "c1ccc(N)cc1",  # aniline
 ]
 ACTIVITIES = np.array([7.0, 5.0, 6.0, 8.0], dtype=np.float32)
 
@@ -65,12 +63,16 @@ class TestSARCliffDetection:
         assert isinstance(cliffs, list)
 
     def test_cliffs_sorted_by_score(self) -> None:
-        cliffs = detect_sar_cliffs(SMILES, ACTIVITIES, config=SARCliffConfig(similarity_threshold=0.3))
+        cliffs = detect_sar_cliffs(
+            SMILES, ACTIVITIES, config=SARCliffConfig(similarity_threshold=0.3)
+        )
         if len(cliffs) >= 2:
             assert cliffs[0].cliff_score >= cliffs[1].cliff_score
 
     def test_cliff_attributes(self) -> None:
-        cliffs = detect_sar_cliffs(SMILES, ACTIVITIES, config=SARCliffConfig(similarity_threshold=0.3))
+        cliffs = detect_sar_cliffs(
+            SMILES, ACTIVITIES, config=SARCliffConfig(similarity_threshold=0.3)
+        )
         for c in cliffs:
             assert hasattr(c, "smiles_a")
             assert hasattr(c, "smiles_b")
@@ -86,11 +88,15 @@ class TestSARCliffDetection:
 
     def test_high_threshold_fewer_cliffs(self) -> None:
         low = detect_sar_cliffs(SMILES, ACTIVITIES, config=SARCliffConfig(similarity_threshold=0.1))
-        high = detect_sar_cliffs(SMILES, ACTIVITIES, config=SARCliffConfig(similarity_threshold=0.9))
+        high = detect_sar_cliffs(
+            SMILES, ACTIVITIES, config=SARCliffConfig(similarity_threshold=0.9)
+        )
         assert len(low) >= len(high)
 
     def test_cliffs_to_dataframe(self) -> None:
-        cliffs = detect_sar_cliffs(SMILES, ACTIVITIES, config=SARCliffConfig(similarity_threshold=0.3))
+        cliffs = detect_sar_cliffs(
+            SMILES, ACTIVITIES, config=SARCliffConfig(similarity_threshold=0.3)
+        )
         df = cliffs_to_dataframe(cliffs)
         if len(cliffs) > 0:
             assert "smiles_a" in df.columns
@@ -101,7 +107,9 @@ class TestSARCliffDetection:
         assert summary["n_cliffs"] == 0
 
     def test_cliff_summary_populated(self) -> None:
-        cliffs = detect_sar_cliffs(SMILES, ACTIVITIES, config=SARCliffConfig(similarity_threshold=0.3))
+        cliffs = detect_sar_cliffs(
+            SMILES, ACTIVITIES, config=SARCliffConfig(similarity_threshold=0.3)
+        )
         summary = cliff_summary(cliffs)
         assert "n_cliffs" in summary
         assert summary["n_cliffs"] == len(cliffs)

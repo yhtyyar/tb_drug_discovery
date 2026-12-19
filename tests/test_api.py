@@ -25,11 +25,12 @@ pytest.importorskip("httpx")
 from fastapi.testclient import TestClient
 
 # ---------------------------------------------------------------------------
-# Import app — patch heavy model loading before import side-effects
+# Import app
 # ---------------------------------------------------------------------------
-
-with patch.dict("sys.modules", {}):
-    from api.app import app  # noqa: E402
+# Do not wrap this in patch.dict("sys.modules", {}): on exit it drops every module
+# imported meanwhile (numpy, torch, ...), and re-importing their C extensions
+# later in the same pytest process fails.
+from api.app import app
 
 client = TestClient(app)
 
@@ -37,6 +38,7 @@ client = TestClient(app)
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_mock_model(task: str = "regression"):
     """Return a MagicMock that behaves like a fitted QSARModel."""
@@ -57,6 +59,7 @@ def _make_mock_model(task: str = "regression"):
 # ---------------------------------------------------------------------------
 # /health
 # ---------------------------------------------------------------------------
+
 
 class TestHealth:
     def test_health_returns_ok(self):
@@ -84,13 +87,13 @@ class TestHealth:
 # /model/info
 # ---------------------------------------------------------------------------
 
+
 class TestModelInfo:
     def test_model_info_503_when_no_model(self):
         """Returns 503 when no model file exists (default state)."""
-        with patch("api.app._registry", {}):
-            with patch("api.app.Path") as mock_path:
-                mock_path.return_value.exists.return_value = False
-                resp = client.get("/model/info")
+        with patch("api.app._registry", {}), patch("api.app.Path") as mock_path:
+            mock_path.return_value.exists.return_value = False
+            resp = client.get("/model/info")
         assert resp.status_code == 503
 
     def test_model_info_returns_metadata(self):
@@ -149,13 +152,12 @@ class TestPredictActivity:
         assert resp.status_code == 422  # Pydantic validation error
 
     def test_predict_503_when_no_model(self):
-        with patch("api.app._registry", {}):
-            with patch("api.app.Path") as mp:
-                mp.return_value.exists.return_value = False
-                resp = client.post(
-                    "/predict/activity",
-                    json={"smiles": ["CCO"]},
-                )
+        with patch("api.app._registry", {}), patch("api.app.Path") as mp:
+            mp.return_value.exists.return_value = False
+            resp = client.post(
+                "/predict/activity",
+                json={"smiles": ["CCO"]},
+            )
         assert resp.status_code == 503
 
     def test_predict_processing_time_present(self):
@@ -177,6 +179,7 @@ class TestPredictActivity:
 # ---------------------------------------------------------------------------
 # /predict/batch
 # ---------------------------------------------------------------------------
+
 
 class TestBatchScreening:
     def _post(self, smiles_list, model=None, **kwargs):
@@ -202,19 +205,19 @@ class TestBatchScreening:
         assert data["n_screened"] == len(smiles)
 
     def test_batch_503_when_no_model(self):
-        with patch("api.app._registry", {}):
-            with patch("api.app.Path") as mp:
-                mp.return_value.exists.return_value = False
-                resp = client.post(
-                    "/predict/batch",
-                    json={"smiles_list": ["CCO"]},
-                )
+        with patch("api.app._registry", {}), patch("api.app.Path") as mp:
+            mp.return_value.exists.return_value = False
+            resp = client.post(
+                "/predict/batch",
+                json={"smiles_list": ["CCO"]},
+            )
         assert resp.status_code == 503
 
 
 # ---------------------------------------------------------------------------
 # /metrics (Prometheus)
 # ---------------------------------------------------------------------------
+
 
 class TestPrometheusMetrics:
     def test_metrics_endpoint_exists(self):
@@ -235,6 +238,7 @@ class TestPrometheusMetrics:
 # ---------------------------------------------------------------------------
 # Schema validation
 # ---------------------------------------------------------------------------
+
 
 class TestSchemaValidation:
     def test_smiles_whitespace_stripped(self):

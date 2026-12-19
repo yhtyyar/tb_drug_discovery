@@ -16,16 +16,16 @@ from .sar_analysis import (
 )
 
 __all__ = [
+    "MMPConfig",
+    "MMPair",
     "SARCliff",
     "SARCliffConfig",
-    "MMPair",
-    "MMPConfig",
-    "detect_sar_cliffs",
-    "cliffs_to_dataframe",
+    "activity_landscape_index",
     "cliff_summary",
+    "cliffs_to_dataframe",
+    "detect_sar_cliffs",
     "find_matched_pairs",
     "mmp_to_dataframe",
-    "transformation_summary",
     "tanimoto_matrix",
-    "activity_landscape_index",
+    "transformation_summary",
 ]

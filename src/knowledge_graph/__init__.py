@@ -9,6 +9,11 @@ Link prediction via TransE / RotatE embeddings enables:
   - Polypharmacology prediction
 """
 
+from .embeddings import (
+    RotatEEmbedding,
+    TransEEmbedding,
+    train_embeddings,
+)
 from .graph import (
     Entity,
     EntityType,
@@ -18,23 +23,18 @@ from .graph import (
     load_graph,
     save_graph,
 )
-from .embeddings import (
-    RotatEEmbedding,
-    TransEEmbedding,
-    train_embeddings,
-)
 from .repurposing import DrugRepurposingEngine
 
 __all__ = [
+    "DrugRepurposingEngine",
     "Entity",
     "EntityType",
+    "KnowledgeGraph",
     "Relation",
     "RelationType",
-    "KnowledgeGraph",
+    "RotatEEmbedding",
+    "TransEEmbedding",
     "load_graph",
     "save_graph",
-    "TransEEmbedding",
-    "RotatEEmbedding",
     "train_embeddings",
-    "DrugRepurposingEngine",
 ]

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 from numpy.typing import NDArray
@@ -294,8 +294,10 @@ class ADMETResult:
         n_cyp = sum(
             v > 0.5
             for v in [
-                self.cyp1a2_inhibition, self.cyp2c9_inhibition,
-                self.cyp2c19_inhibition, self.cyp2d6_inhibition,
+                self.cyp1a2_inhibition,
+                self.cyp2c9_inhibition,
+                self.cyp2c19_inhibition,
+                self.cyp2d6_inhibition,
                 self.cyp3a4_inhibition,
             ]
         )
@@ -350,7 +352,7 @@ class ADMETPredictor:
     """
 
     FP_BITS = 2048
-    CYP_ISOFORMS = ["cyp1a2", "cyp2c9", "cyp2c19", "cyp2d6", "cyp3a4"]
+    CYP_ISOFORMS: ClassVar[list[str]] = ["cyp1a2", "cyp2c9", "cyp2c19", "cyp2d6", "cyp3a4"]
 
     def __init__(self) -> None:
         self._cyp_models: dict[str, _EndpointModel] = {
@@ -424,9 +426,7 @@ class ADMETPredictor:
     def predict_batch(self, smiles_list: list[str]) -> list[ADMETResult]:
         return [self.predict(smi) for smi in smiles_list]
 
-    def fit_endpoint(
-        self, endpoint: str, smiles_list: list[str], y: NDArray
-    ) -> None:
+    def fit_endpoint(self, endpoint: str, smiles_list: list[str], y: NDArray) -> None:
         """Fit a specific endpoint on labelled data.
 
         Parameters
@@ -465,9 +465,7 @@ class ADMETFilter:
         self.predictor = predictor or ADMETPredictor()
         self.thresholds = thresholds or ADMETThresholds()
 
-    def filter(
-        self, smiles_list: list[str]
-    ) -> tuple[list[str], list[ADMETResult], list[str]]:
+    def filter(self, smiles_list: list[str]) -> tuple[list[str], list[ADMETResult], list[str]]:
         """Filter compounds by ADMET criteria.
 
         Returns
@@ -502,8 +500,10 @@ class ADMETFilter:
             n_cyp = sum(
                 v > 0.5
                 for v in [
-                    res.cyp1a2_inhibition, res.cyp2c9_inhibition,
-                    res.cyp2c19_inhibition, res.cyp2d6_inhibition,
+                    res.cyp1a2_inhibition,
+                    res.cyp2c9_inhibition,
+                    res.cyp2c19_inhibition,
+                    res.cyp2d6_inhibition,
                     res.cyp3a4_inhibition,
                 ]
             )

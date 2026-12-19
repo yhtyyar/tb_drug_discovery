@@ -17,11 +17,12 @@ Example usage:
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional, Sequence, Union
+from typing import Any, Literal
 
-import numpy as np
 import joblib
+import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.pipeline import Pipeline
@@ -34,6 +35,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Descriptor Transformer
 # ---------------------------------------------------------------------------
+
 
 class DescriptorTransformer(BaseEstimator, TransformerMixin):
     """Sklearn-compatible transformer that converts SMILES to descriptor arrays.
@@ -106,7 +108,7 @@ class DescriptorTransformer(BaseEstimator, TransformerMixin):
     # Sklearn API
     # ------------------------------------------------------------------
 
-    def fit(self, X: Sequence[str], y=None) -> "DescriptorTransformer":
+    def fit(self, X: Sequence[str], y=None) -> DescriptorTransformer:
         """Fit the transformer (resolves feature names).
 
         Parameters
@@ -121,7 +123,7 @@ class DescriptorTransformer(BaseEstimator, TransformerMixin):
         """
         matrix = self._compute(X)
         self.n_features_out_: int = matrix.shape[1]
-        self.feature_names_: List[str] = list(self._get_calculator().descriptor_names)
+        self.feature_names_: list[str] = list(self._get_calculator().descriptor_names)
 
         self._is_fitted = True
         return self
@@ -180,6 +182,7 @@ class DescriptorTransformer(BaseEstimator, TransformerMixin):
 # QSAR Pipeline wrapper
 # ---------------------------------------------------------------------------
 
+
 class QSARPipeline:
     """Production QSAR pipeline: descriptors → scaling → model.
 
@@ -215,7 +218,7 @@ class QSARPipeline:
     # Core API — accepts raw SMILES
     # ------------------------------------------------------------------
 
-    def fit(self, smiles: Sequence[str], y: np.ndarray, **fit_params) -> "QSARPipeline":
+    def fit(self, smiles: Sequence[str], y: np.ndarray, **fit_params) -> QSARPipeline:
         """Fit all pipeline steps on training SMILES.
 
         Parameters
@@ -229,7 +232,7 @@ class QSARPipeline:
         self
         """
         self.pipeline.fit(smiles, y, **fit_params)
-        self.classes_: Optional[np.ndarray] = getattr(
+        self.classes_: np.ndarray | None = getattr(
             self.pipeline.named_steps.get("model"), "classes_", None
         )
         return self
@@ -286,12 +289,12 @@ class QSARPipeline:
     # Introspection helpers
     # ------------------------------------------------------------------
 
-    def get_feature_names(self) -> List[str]:
+    def get_feature_names(self) -> list[str]:
         """Return descriptor names from the DescriptorTransformer step."""
         transformer: DescriptorTransformer = self.pipeline.named_steps["descriptors"]
         return list(transformer.get_feature_names_out())
 
-    def get_feature_importances(self) -> Optional[np.ndarray]:
+    def get_feature_importances(self) -> np.ndarray | None:
         """Return feature importances from the final estimator, if available."""
         model = self.pipeline.named_steps.get("model")
         return getattr(model, "feature_importances_", None)
@@ -309,14 +312,15 @@ class QSARPipeline:
 # Factory function
 # ---------------------------------------------------------------------------
 
+
 def build_pipeline(
     task: Literal["classification", "regression"] = "classification",
     n_estimators: int = 200,
     random_seed: int = 42,
-    descriptor_kwargs: Optional[Dict[str, Any]] = None,
-    max_depth: Optional[int] = None,
+    descriptor_kwargs: dict[str, Any] | None = None,
+    max_depth: int | None = None,
     min_samples_leaf: int = 1,
-    class_weight: Optional[Union[str, dict]] = "balanced",
+    class_weight: str | dict | None = "balanced",
 ) -> QSARPipeline:
     """Factory that constructs a ready-to-use QSARPipeline.
 
@@ -354,7 +358,7 @@ def build_pipeline(
     scaler_step = RobustScaler()
 
     if task == "classification":
-        model_step: Union[RandomForestClassifier, RandomForestRegressor] = RandomForestClassifier(
+        model_step: RandomForestClassifier | RandomForestRegressor = RandomForestClassifier(
             n_estimators=n_estimators,
             max_depth=max_depth,
             min_samples_leaf=min_samples_leaf,
@@ -389,7 +393,8 @@ def build_pipeline(
 # Serialisation helpers
 # ---------------------------------------------------------------------------
 
-def save_pipeline(pipeline: QSARPipeline, path: Union[str, Path]) -> None:
+
+def save_pipeline(pipeline: QSARPipeline, path: str | Path) -> None:
     """Persist a fitted QSARPipeline to disk using joblib.
 
     Parameters
@@ -412,7 +417,7 @@ def save_pipeline(pipeline: QSARPipeline, path: Union[str, Path]) -> None:
     logger.info("Pipeline saved to %s", path)
 
 
-def load_pipeline(path: Union[str, Path]) -> QSARPipeline:
+def load_pipeline(path: str | Path) -> QSARPipeline:
     """Load a QSARPipeline from disk.
 
     Parameters

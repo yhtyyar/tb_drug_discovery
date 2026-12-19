@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
-from typing import List, Optional, Sequence, Tuple, Union
+from collections.abc import Sequence
 
 import numpy as np
 from scipy.stats import norm
@@ -48,6 +48,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Acquisition function interface
 # ---------------------------------------------------------------------------
+
 
 class AcquisitionFunction(ABC):
     """Abstract base class for all acquisition functions.
@@ -61,7 +62,7 @@ class AcquisitionFunction(ABC):
     """
 
     @abstractmethod
-    def score(self, model, X_pool: Union[np.ndarray, Sequence]) -> np.ndarray:
+    def score(self, model, X_pool: np.ndarray | Sequence) -> np.ndarray:
         """Compute acquisition scores for every compound in the pool.
 
         Parameters
@@ -79,17 +80,14 @@ class AcquisitionFunction(ABC):
         """
 
     def __repr__(self) -> str:  # pragma: no cover
-        params = ", ".join(
-            f"{k}={v!r}"
-            for k, v in self.__dict__.items()
-            if not k.startswith("_")
-        )
+        params = ", ".join(f"{k}={v!r}" for k, v in self.__dict__.items() if not k.startswith("_"))
         return f"{self.__class__.__name__}({params})"
 
 
 # ---------------------------------------------------------------------------
 # Concrete acquisition functions
 # ---------------------------------------------------------------------------
+
 
 class UCB(AcquisitionFunction):
     """Upper Confidence Bound acquisition function.
@@ -126,7 +124,7 @@ class UCB(AcquisitionFunction):
             raise ValueError(f"kappa must be >= 0, got {kappa}")
         self.kappa = kappa
 
-    def score(self, model, X_pool: Union[np.ndarray, Sequence]) -> np.ndarray:
+    def score(self, model, X_pool: np.ndarray | Sequence) -> np.ndarray:
         mu, sigma = _ensemble_mean_std(model, X_pool)
         return mu + self.kappa * sigma
 
@@ -160,7 +158,7 @@ class ExpectedImprovement(AcquisitionFunction):
         self.y_best = y_best
         self.xi = xi
 
-    def score(self, model, X_pool: Union[np.ndarray, Sequence]) -> np.ndarray:
+    def score(self, model, X_pool: np.ndarray | Sequence) -> np.ndarray:
         mu, sigma = _ensemble_mean_std(model, X_pool)
 
         # Avoid division by zero for deterministic predictions
@@ -186,10 +184,10 @@ class ThompsonSampling(AcquisitionFunction):
     >>> scores = ts.score(model, X_pool)
     """
 
-    def __init__(self, random_seed: Optional[int] = None) -> None:
+    def __init__(self, random_seed: int | None = None) -> None:
         self.random_seed = random_seed
 
-    def score(self, model, X_pool: Union[np.ndarray, Sequence]) -> np.ndarray:
+    def score(self, model, X_pool: np.ndarray | Sequence) -> np.ndarray:
         rng = np.random.default_rng(self.random_seed)
         estimator = _get_estimator(model)
 
@@ -241,7 +239,7 @@ class MaxEntropy(AcquisitionFunction):
     def __init__(self, eps: float = 1e-10) -> None:
         self.eps = eps
 
-    def score(self, model, X_pool: Union[np.ndarray, Sequence]) -> np.ndarray:
+    def score(self, model, X_pool: np.ndarray | Sequence) -> np.ndarray:
         estimator = _get_estimator(model)
         X_arr = _to_array(model, X_pool)
 
@@ -249,7 +247,7 @@ class MaxEntropy(AcquisitionFunction):
             proba = estimator.predict_proba(X_arr)  # (n, n_classes)
         else:
             # Regression fallback: use normalised uncertainty
-            mu, sigma = _ensemble_mean_std(model, X_pool)
+            _mu, sigma = _ensemble_mean_std(model, X_pool)
             return sigma
 
         proba = np.clip(proba, self.eps, 1.0)
@@ -260,6 +258,7 @@ class MaxEntropy(AcquisitionFunction):
 # ---------------------------------------------------------------------------
 # Active Learner
 # ---------------------------------------------------------------------------
+
 
 class ActiveLearner:
     """Orchestrates the active learning loop for compound prioritisation.
@@ -316,26 +315,22 @@ class ActiveLearner:
         self,
         model,
         acquisition_fn: AcquisitionFunction,
-        X_pool: Union[np.ndarray, List],
-        y_pool: Optional[Union[np.ndarray, List]] = None,
-        X_train: Optional[Union[np.ndarray, List]] = None,
-        y_train: Optional[Union[np.ndarray, List]] = None,
+        X_pool: np.ndarray | list,
+        y_pool: np.ndarray | list | None = None,
+        X_train: np.ndarray | list | None = None,
+        y_train: np.ndarray | list | None = None,
     ) -> None:
         self.model = model
         self.acquisition_fn = acquisition_fn
 
-        self.X_pool: List = list(X_pool)
-        self.y_pool: Optional[np.ndarray] = (
-            np.asarray(y_pool) if y_pool is not None else None
-        )
-        self.X_train: List = list(X_train) if X_train is not None else []
-        self.y_train: List = list(y_train) if y_train is not None else []
+        self.X_pool: list = list(X_pool)
+        self.y_pool: np.ndarray | None = np.asarray(y_pool) if y_pool is not None else None
+        self.X_train: list = list(X_train) if X_train is not None else []
+        self.y_train: list = list(y_train) if y_train is not None else []
 
         # Fit model if initial training data provided
         if self.X_train and self.y_train:
-            logger.info(
-                "Fitting initial model on %d labelled samples", len(self.X_train)
-            )
+            logger.info("Fitting initial model on %d labelled samples", len(self.X_train))
             self._fit_model()
 
     # ------------------------------------------------------------------
@@ -382,8 +377,8 @@ class ActiveLearner:
 
     def teach(
         self,
-        query_indices: Union[np.ndarray, List[int]],
-        y_new: Union[np.ndarray, List],
+        query_indices: np.ndarray | list[int],
+        y_new: np.ndarray | list,
     ) -> None:
         """Add newly labelled compounds to the training set and refit the model.
 
@@ -431,9 +426,7 @@ class ActiveLearner:
         )
         self._fit_model()
 
-    def get_uncertainty_scores(
-        self, X_pool: Optional[Union[np.ndarray, List]] = None
-    ) -> np.ndarray:
+    def get_uncertainty_scores(self, X_pool: np.ndarray | list | None = None) -> np.ndarray:
         """Return per-molecule uncertainty (std of ensemble predictions).
 
         Parameters
@@ -454,7 +447,7 @@ class ActiveLearner:
         self,
         n_cycles: int = 10,
         n_instances_per_cycle: int = 10,
-    ) -> List[dict]:
+    ) -> list[dict]:
         """Run a full active learning simulation (requires y_pool to be set).
 
         Parameters
@@ -512,6 +505,7 @@ class ActiveLearner:
 # Internal utility functions
 # ---------------------------------------------------------------------------
 
+
 def _get_estimator(model):
     """Unwrap the final estimator from a sklearn Pipeline or return as-is."""
     if hasattr(model, "named_steps"):
@@ -531,7 +525,7 @@ def _to_array(model, X_pool):
         # sklearn Pipeline: transform through all-but-last steps
         steps = list(model.named_steps.items())
         X = X_pool
-        for name, step in steps[:-1]:
+        for _name, step in steps[:-1]:
             X = step.transform(X)
         return np.asarray(X)
     if hasattr(model, "pipeline"):
@@ -540,9 +534,7 @@ def _to_array(model, X_pool):
     return np.asarray(X_pool)
 
 
-def _ensemble_mean_std(
-    model, X_pool: Union[np.ndarray, Sequence]
-) -> Tuple[np.ndarray, np.ndarray]:
+def _ensemble_mean_std(model, X_pool: np.ndarray | Sequence) -> tuple[np.ndarray, np.ndarray]:
     """Compute per-compound mean and std across a Random Forest's trees.
 
     For classifiers, returns (mean_proba_class1, std_proba_class1).

@@ -15,45 +15,48 @@ Classes:
     MolecularDiffusion: Diffusion model for molecules
 """
 
-from .tokenizer import SmilesTokenizer, create_vocabulary
-from .vae import SmilesVAE, VAEEncoder, VAEDecoder, KLAnnealer
+from .generator import MoleculeGenerator, calculate_properties, validate_smiles
 from .optimizer import LatentOptimizer, PropertyPredictor
-from .generator import MoleculeGenerator, validate_smiles, calculate_properties
+from .tokenizer import SmilesTokenizer, create_vocabulary
+from .vae import KLAnnealer, SmilesVAE, VAEDecoder, VAEEncoder
 
 # Diffusion models (may not be available if dependencies missing)
 try:
     from .diffusion import (
-        MolecularDiffusion,
-        DiffusionConfig,
-        NoiseScheduler,
         CosineScheduler,
-        DDPMSampler,
         DDIMSampler,
+        DDPMSampler,
+        DiffusionConfig,
+        MolecularDiffusion,
+        NoiseScheduler,
     )
+
     HAS_DIFFUSION = True
 except ImportError:
     HAS_DIFFUSION = False
 
 __all__ = [
-    "SmilesTokenizer",
-    "create_vocabulary",
-    "SmilesVAE",
-    "VAEEncoder",
-    "VAEDecoder",
-    "LatentOptimizer",
-    "PropertyPredictor",
-    "MoleculeGenerator",
-    "validate_smiles",
-    "calculate_properties",
     "KLAnnealer",
+    "LatentOptimizer",
+    "MoleculeGenerator",
+    "PropertyPredictor",
+    "SmilesTokenizer",
+    "SmilesVAE",
+    "VAEDecoder",
+    "VAEEncoder",
+    "calculate_properties",
+    "create_vocabulary",
+    "validate_smiles",
 ]
 
 if HAS_DIFFUSION:
-    __all__.extend([
-        "MolecularDiffusion",
-        "DiffusionConfig",
-        "NoiseScheduler",
-        "CosineScheduler",
-        "DDPMSampler",
-        "DDIMSampler",
-    ])
+    __all__.extend(
+        [
+            "CosineScheduler",
+            "DDIMSampler",
+            "DDPMSampler",
+            "DiffusionConfig",
+            "MolecularDiffusion",
+            "NoiseScheduler",
+        ]
+    )
