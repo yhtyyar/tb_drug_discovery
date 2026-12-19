@@ -14,12 +14,6 @@ import tempfile
 import pytest
 import torch
 
-# Skip all tests if PyTorch Geometric not installed
-pytestmark = pytest.mark.skipif(
-    not torch.cuda.is_available() and os.environ.get("CI") == "true",
-    reason="Skipping GNN tests in CI without GPU",
-)
-
 try:
     from torch_geometric.data import Data
     from torch_geometric.loader import DataLoader
