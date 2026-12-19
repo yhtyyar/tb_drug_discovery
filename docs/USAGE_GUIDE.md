@@ -320,8 +320,8 @@ python scripts/run_docking.py --target InhA --compounds compounds.csv
 jupyter notebook notebooks/
 
 # Форматирование кода
-black src/ tests/ scripts/
-isort src/ tests/ scripts/
+ruff format src/ tests/ scripts/
+ruff check --fix src/ tests/ scripts/
 
 # Проверка типов
 mypy src/

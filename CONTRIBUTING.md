@@ -32,8 +32,7 @@ Thank you for your interest in contributing to this project!
 
 ### Style Guide
 - Follow PEP 8 with a line length of 100 characters
-- Use [Black](https://github.com/psf/black) for code formatting
-- Use [isort](https://pycqa.github.io/isort/) for import sorting
+- Use [Ruff](https://docs.astral.sh/ruff/) for linting, formatting and import sorting (config in `pyproject.toml`)
 - All functions must have type hints
 - All public functions must have docstrings (Google style)
 
@@ -41,13 +40,12 @@ Thank you for your interest in contributing to this project!
 
 1. **Format code:**
    ```bash
-   black --line-length=100 src/ tests/ scripts/
-   isort --profile=black src/ tests/ scripts/
+   ruff format src/ tests/ scripts/
    ```
 
 2. **Run linting:**
    ```bash
-   flake8 src/ tests/ scripts/ --max-line-length=100
+   ruff check src/ tests/ scripts/
    mypy src/ --ignore-missing-imports
    ```
 
