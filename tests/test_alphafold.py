@@ -294,8 +294,8 @@ class TestStructureQuality:
             low_confidence_regions=[(10, 20), (30, 40)],
         )
 
-        assert high_quality.is_high_quality(threshold=70.0)
-        assert not low_quality.is_high_quality(threshold=70.0)
+        assert high_quality.is_high_quality(plddt_threshold=70.0)
+        assert not low_quality.is_high_quality(plddt_threshold=70.0)
 
 
 class TestStructureAnalyzer:

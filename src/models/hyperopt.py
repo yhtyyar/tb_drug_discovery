@@ -34,7 +34,7 @@ except ImportError:
     HAS_OPTUNA = False
     logger.warning("Optuna not installed. Hyperparameter optimization unavailable.")
 
-from sklearn.model_selection import StratifiedKFold, cross_val_score
+from sklearn.model_selection import KFold, StratifiedKFold, cross_val_score
 
 
 @dataclass
@@ -100,6 +100,11 @@ class QSAROptimizer:
         else:
             self.pruner = optuna.pruners.NopPruner()
 
+    def _make_cv(self, task: str) -> KFold | StratifiedKFold:
+        """Cross-validation splitter: stratified for classification, plain K-fold for regression."""
+        splitter = StratifiedKFold if task == "classification" else KFold
+        return splitter(n_splits=self.config.cv_folds, shuffle=True, random_state=self.config.seed)
+
     def optimize_random_forest(
         self,
         X: np.ndarray,
@@ -140,9 +145,7 @@ class QSAROptimizer:
                 model = RandomForestRegressor(**params)
                 scoring = "r2"
 
-            cv = StratifiedKFold(
-                n_splits=self.config.cv_folds, shuffle=True, random_state=self.config.seed
-            )
+            cv = self._make_cv(task)
             scores = cross_val_score(model, X, y, cv=cv, scoring=scoring, n_jobs=1)
 
             return scores.mean()
@@ -198,9 +201,7 @@ class QSAROptimizer:
                 model = xgb.XGBRegressor(**params)
                 scoring = "r2"
 
-            cv = StratifiedKFold(
-                n_splits=self.config.cv_folds, shuffle=True, random_state=self.config.seed
-            )
+            cv = self._make_cv(task)
             scores = cross_val_score(model, X, y, cv=cv, scoring=scoring, n_jobs=1)
 
             return scores.mean()
@@ -256,9 +257,7 @@ class QSAROptimizer:
                 model = lgb.LGBMRegressor(**params)
                 scoring = "r2"
 
-            cv = StratifiedKFold(
-                n_splits=self.config.cv_folds, shuffle=True, random_state=self.config.seed
-            )
+            cv = self._make_cv(task)
             scores = cross_val_score(model, X, y, cv=cv, scoring=scoring, n_jobs=1)
 
             return scores.mean()

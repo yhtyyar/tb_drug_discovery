@@ -172,7 +172,7 @@ class GNNTrainer:
         self.scheduler = None
         if scheduler == "plateau":
             self.scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-                self.optimizer, mode="min", factor=0.5, patience=5, verbose=True
+                self.optimizer, mode="min", factor=0.5, patience=5
             )
         elif scheduler == "cosine":
             self.scheduler = optim.lr_scheduler.CosineAnnealingLR(self.optimizer, T_max=100)

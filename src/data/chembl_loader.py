@@ -117,7 +117,7 @@ class ChEMBLLoader:
         Returns:
             True if SMILES is valid, False otherwise.
         """
-        if pd.isna(smiles) or not isinstance(smiles, str):
+        if pd.isna(smiles) or not isinstance(smiles, str) or not smiles.strip():
             return False
 
         try:

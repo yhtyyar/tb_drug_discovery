@@ -52,10 +52,10 @@ def test_benzene_family_same_scaffold():
     assert len(scaffolds) == 1, f"Expected 1 scaffold, got {len(scaffolds)}: {scaffolds}"
 
 
-def test_ethanol_family_same_scaffold():
-    """Ethanol derivatives should have the same scaffold."""
-    scaffolds = {get_scaffold(smi) for smi in ETHANOL_DERIVATIVES}
-    assert len(scaffolds) == 1, f"Expected 1 scaffold, got {len(scaffolds)}: {scaffolds}"
+def test_acyclic_molecules_keep_themselves_as_scaffold():
+    """Acyclic molecules have no ring scaffold and are kept as their own scaffold."""
+    for smi in ETHANOL_DERIVATIVES:
+        assert get_scaffold(smi) == smi
 
 
 def test_different_families_different_scaffolds():

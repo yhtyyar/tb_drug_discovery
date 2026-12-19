@@ -211,10 +211,10 @@ class TestSmilesVAE:
 
         vae = SmilesVAE(vocab_size=100, latent_dim=64, max_length=50)
 
-        outputs = torch.randn(4, 50, 100)
+        outputs = torch.randn(4, 50, 100, requires_grad=True)
         targets = torch.randint(0, 100, (4, 50))
-        mu = torch.randn(4, 64)
-        logvar = torch.randn(4, 64)
+        mu = torch.randn(4, 64, requires_grad=True)
+        logvar = torch.randn(4, 64, requires_grad=True)
 
         losses = vae.loss_function(outputs, targets, mu, logvar)
 

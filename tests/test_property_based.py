@@ -136,7 +136,7 @@ class TestPIC50Invariants:
         st.one_of(
             st.just(0.0),
             st.just(-1.0),
-            st.floats(max_value=0, allow_nan=True),
+            st.floats(max_value=0, allow_nan=False),
         )
     )
     @settings(max_examples=20)

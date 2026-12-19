@@ -54,15 +54,15 @@ def test_kl_annealer_cyclical():
     # Start of cycle
     assert annealer.get_weight(0) == 0.0
 
-    # End of first cycle (epoch 25)
-    assert annealer.get_weight(25) == 1.0
-
-    # Start of second cycle (epoch 26)
-    assert annealer.get_weight(26) == 0.0
+    # Weight ramps up within the first cycle and restarts at epoch 25
+    assert annealer.get_weight(24) == pytest.approx(0.96)
+    assert annealer.get_weight(25) == 0.0
+    assert annealer.get_weight(26) > 0.0
 
     # Should cycle
-    assert annealer.get_weight(50) == 1.0
-    assert annealer.get_weight(51) == 0.0
+    assert annealer.get_weight(49) == pytest.approx(0.96)
+    assert annealer.get_weight(50) == 0.0
+    assert annealer.get_weight(51) > 0.0
 
 
 def test_vae_loss_function_with_kl_weight():

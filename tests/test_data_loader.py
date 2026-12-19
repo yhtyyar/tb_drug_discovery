@@ -203,15 +203,14 @@ class TestDataPreprocessor:
 
         X_scaled = preprocessor.fit_transform(X)
 
-        # Should have mean ~0 and std ~1
-        assert np.abs(X_scaled.mean()) < 0.1
-        assert np.abs(X_scaled.std() - 1.0) < 0.1
+        # RobustScaler centres each column on its median (scale is the IQR, not the std)
+        assert np.abs(np.median(X_scaled, axis=0)).max() < 1e-9
 
     def test_transform_before_fit(self, preprocessor, sample_data):
         """Test error when transforming before fitting."""
         X, _ = sample_data
 
-        with pytest.raises(ValueError, match="not fitted"):
+        with pytest.raises(ValueError, match=r"(?i)not fitted"):
             preprocessor.transform(X)
 
     def test_handle_missing_values(self, preprocessor):
@@ -224,7 +223,7 @@ class TestDataPreprocessor:
             ]
         )
 
-        result = preprocessor.handle_missing_values(X, strategy="mean")
+        result = DataPreprocessor(impute_strategy="mean").fit_transform(X)
 
         # No NaN values should remain
         assert not np.isnan(result).any()

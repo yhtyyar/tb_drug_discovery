@@ -438,6 +438,7 @@ class MolecularDiffusion(nn.Module):
             self._forward_with_cfg(condition, guidance_scale),
             **sampler_kwargs,
         )
+        sampler.device = next(self.parameters()).device
 
         # Generate
         shape = (num_samples, self.config.latent_dim)
@@ -465,7 +466,10 @@ class MolecularDiffusion(nn.Module):
     ) -> Callable:
         """Create forward function with classifier-free guidance."""
 
-        def forward_fn(x: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
+        # Samplers pass the condition as a third argument; it is already bound in the closure.
+        def forward_fn(
+            x: torch.Tensor, t: torch.Tensor, _condition: torch.Tensor | None = None
+        ) -> torch.Tensor:
             # Self-conditioning
             self_cond = None
             if self.config.use_self_condition:
@@ -533,7 +537,9 @@ class MolecularDiffusion(nn.Module):
         if device is None:
             device = torch.device("cpu")
 
-        checkpoint = torch.load(path, map_location=device)
+        # The checkpoint holds a DiffusionConfig dataclass, which weights_only=True cannot unpickle.
+        # Only load checkpoints produced by save() from a trusted source.
+        checkpoint = torch.load(path, map_location=device, weights_only=False)
 
         model = cls(checkpoint["config"])
         model.load_state_dict(checkpoint["state_dict"])

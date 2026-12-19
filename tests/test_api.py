@@ -25,11 +25,12 @@ pytest.importorskip("httpx")
 from fastapi.testclient import TestClient
 
 # ---------------------------------------------------------------------------
-# Import app — patch heavy model loading before import side-effects
+# Import app
 # ---------------------------------------------------------------------------
-
-with patch.dict("sys.modules", {}):
-    from api.app import app
+# Do not wrap this in patch.dict("sys.modules", {}): on exit it drops every module
+# imported meanwhile (numpy, torch, ...), and re-importing their C extensions
+# later in the same pytest process fails.
+from api.app import app
 
 client = TestClient(app)
 

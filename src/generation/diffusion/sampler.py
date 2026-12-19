@@ -33,7 +33,11 @@ class BaseSampler(ABC):
     ):
         self.scheduler = scheduler
         self.model = model
-        self.device = next(model.parameters()).device
+        # `model` may be a plain callable (e.g. a classifier-free-guidance closure); the
+        # caller then sets `sampler.device` explicitly.
+        self.device = (
+            next(model.parameters()).device if hasattr(model, "parameters") else torch.device("cpu")
+        )
 
     @abstractmethod
     def sample(
@@ -92,7 +96,8 @@ class DDPMSampler(BaseSampler):
         Returns:
             Generated samples.
         """
-        self.model.eval()
+        if hasattr(self.model, "eval"):  # plain callables (CFG closures) have no eval()
+            self.model.eval()
 
         # Start from pure noise
         x_t = torch.randn(shape, device=self.device)
@@ -136,7 +141,8 @@ class DDPMSampler(BaseSampler):
         Returns:
             Tuple of (final_samples, trajectory_list).
         """
-        self.model.eval()
+        if hasattr(self.model, "eval"):  # plain callables (CFG closures) have no eval()
+            self.model.eval()
 
         x_t = torch.randn(shape, device=self.device)
         trajectory = [x_t.clone()]
@@ -210,7 +216,8 @@ class DDIMSampler(BaseSampler):
         Returns:
             Generated samples.
         """
-        self.model.eval()
+        if hasattr(self.model, "eval"):  # plain callables (CFG closures) have no eval()
+            self.model.eval()
 
         # Start from pure noise
         x_t = torch.randn(shape, device=self.device)
@@ -310,7 +317,8 @@ class AncestralSampler(BaseSampler):
         Returns:
             Generated samples.
         """
-        self.model.eval()
+        if hasattr(self.model, "eval"):  # plain callables (CFG closures) have no eval()
+            self.model.eval()
 
         x_t = torch.randn(shape, device=self.device) * self.temperature
 

@@ -73,6 +73,9 @@ class MoleculeStandardizer:
         Returns:
             Canonical standardized SMILES, or None if the molecule is invalid.
         """
+        if not isinstance(smiles, str) or not smiles.strip():
+            return None
+
         try:
             mol = Chem.MolFromSmiles(smiles)
             if mol is None:

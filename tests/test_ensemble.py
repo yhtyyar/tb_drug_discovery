@@ -136,7 +136,7 @@ class TestVotingEnsemble:
 
         ensemble = VotingEnsemble(
             task="classification",
-            weights=[1.0, 2.0, 1.5, 0.5],  # Custom weights
+            weights=[1.0, 2.0, 1.5, 0.5, 1.0, 1.0],  # one weight per base model
         )
         ensemble.fit(X_train, y_train)
 
