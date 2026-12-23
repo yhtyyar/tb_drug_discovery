@@ -539,7 +539,10 @@ class MolecularDiffusion(nn.Module):
 
         # The checkpoint holds a DiffusionConfig dataclass, which weights_only=True cannot unpickle.
         # Only load checkpoints produced by save() from a trusted source.
-        checkpoint = torch.load(path, map_location=device, weights_only=False)
+        # config dataclass needs full unpickling; trusted checkpoints only
+        checkpoint = torch.load(  # nosec B614
+            path, map_location=device, weights_only=False
+        )
 
         model = cls(checkpoint["config"])
         model.load_state_dict(checkpoint["state_dict"])

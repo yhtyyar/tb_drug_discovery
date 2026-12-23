@@ -431,7 +431,7 @@ class AlphaFoldClient:
 
     def _get_cache_key(self, content: str, prefix: str) -> str:
         """Generate cache key from content."""
-        hash_value = hashlib.md5(content.encode()).hexdigest()[:16]
+        hash_value = hashlib.md5(content.encode(), usedforsecurity=False).hexdigest()[:16]
         return f"{prefix}_{hash_value}"
 
     def _save_to_cache(self, key: str, result: PredictionResult) -> None:

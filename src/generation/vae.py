@@ -573,7 +573,7 @@ class SmilesVAE(nn.Module):
         if device is None:
             device = torch.device("cpu")
 
-        checkpoint = torch.load(path, map_location=device)
+        checkpoint = torch.load(path, map_location=device, weights_only=True)
 
         model = cls(
             vocab_size=checkpoint["vocab_size"],

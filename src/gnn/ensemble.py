@@ -439,13 +439,14 @@ class EnsembleModel:
         qsar_model = None
         if (path / "qsar_model.pkl").exists():
             with open(path / "qsar_model.pkl", "rb") as f:
-                qsar_model = pickle.load(f)
+                # file written by save(); load only trusted ensemble dirs
+                qsar_model = pickle.load(f)  # nosec B301
 
         # Load GNN model
         gnn_model = None
         if (path / "gnn_model.pt").exists() and gnn_model_class is not None:
             gnn_model = gnn_model_class(**(gnn_model_kwargs or {}))
-            gnn_model.load_state_dict(torch.load(path / "gnn_model.pt"))
+            gnn_model.load_state_dict(torch.load(path / "gnn_model.pt", weights_only=True))
 
         # Create ensemble
         ensemble = cls(
@@ -461,7 +462,8 @@ class EnsembleModel:
         # Load meta-learner
         if (path / "meta_learner.pkl").exists():
             with open(path / "meta_learner.pkl", "rb") as f:
-                ensemble.meta_learner = pickle.load(f)
+                # file written by save(); load only trusted ensemble dirs
+                ensemble.meta_learner = pickle.load(f)  # nosec B301
 
         logger.info(f"Ensemble loaded from: {path}")
         return ensemble

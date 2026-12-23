@@ -189,7 +189,8 @@ class BaseEnsemble(BaseEstimator):
     def load(cls, path: str) -> "BaseEnsemble":
         """Load ensemble from file."""
         with open(path, "rb") as f:
-            return pickle.load(f)
+            # file written by save(); load only trusted models
+            return pickle.load(f)  # nosec B301
 
 
 class VotingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
