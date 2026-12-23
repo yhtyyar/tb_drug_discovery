@@ -264,3 +264,61 @@ class TestSchemaValidation:
             json={"num_samples": 10, "temperature": 99.0},
         )
         assert resp.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# Security: the client cannot choose what the server deserializes or who may call it
+# ---------------------------------------------------------------------------
+
+
+class TestModelPathNotClientControlled:
+    def test_activity_rejects_model_path_field(self):
+        resp = client.post("/predict/activity", json={"smiles": ["CCO"], "model_path": "/evil.pkl"})
+        assert resp.status_code == 422
+
+    def test_batch_rejects_model_path_field(self):
+        resp = client.post(
+            "/predict/batch", json={"smiles_list": ["CCO"], "model_path": "/evil.pkl"}
+        )
+        assert resp.status_code == 422
+
+    def test_multitask_rejects_model_path_field(self):
+        resp = client.post(
+            "/predict/multitask", json={"smiles": ["CCO"], "model_path": "/evil.joblib"}
+        )
+        assert resp.status_code == 422
+
+    def test_model_loaded_only_from_server_configured_path(self, monkeypatch, tmp_path):
+        configured = tmp_path / "server_model.pkl"
+        configured.write_bytes(b"placeholder")
+        monkeypatch.setenv("TB_QSAR_MODEL_PATH", str(configured))
+        loaded = []
+        monkeypatch.setattr(
+            "api.app.QSARModel.load",
+            lambda path: loaded.append(path) or _make_mock_model("regression"),
+        )
+        with patch("api.app._registry", {}):
+            resp = client.post("/predict/activity", json={"smiles": ["CCO"]})
+        assert resp.status_code == 200
+        assert loaded == [str(configured)]
+
+    def test_multitask_loaded_only_from_server_configured_path(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("TB_MULTITASK_MODEL_PATH", str(tmp_path / "absent.joblib"))
+        resp = client.post("/predict/multitask", json={"smiles": ["CCO"]})
+        assert resp.status_code == 404
+        assert str(tmp_path) not in resp.text  # server paths are not echoed back
+
+
+class TestCors:
+    def test_no_wildcard_origin_by_default(self):
+        resp = client.get("/health", headers={"Origin": "https://evil.example"})
+        assert "access-control-allow-origin" not in resp.headers
+
+    def test_origins_come_from_environment(self, monkeypatch):
+
+        import api.app as app_module
+
+        monkeypatch.setenv("TB_CORS_ORIGINS", "https://a.example, https://b.example")
+        assert app_module._cors_origins() == ["https://a.example", "https://b.example"]
+        monkeypatch.delenv("TB_CORS_ORIGINS")
+        assert app_module._cors_origins() == []

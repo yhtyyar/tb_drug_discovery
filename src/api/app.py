@@ -16,6 +16,7 @@ Clients (example with curl):
          -d '{"smiles": ["CCO", "c1ccccc1"]}'
 """
 
+import os
 import sys
 import time
 import uuid
@@ -26,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 try:
     from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
     from fastapi.middleware.cors import CORSMiddleware
-    from pydantic import BaseModel, Field, validator
+    from pydantic import BaseModel, ConfigDict, Field, field_validator
 
     FASTAPI_AVAILABLE = True
 except ImportError as exc:
@@ -79,9 +80,26 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
+
+def _cors_origins() -> list[str]:
+    """Allowed CORS origins from TB_CORS_ORIGINS (comma-separated); none by default."""
+    raw = os.environ.get("TB_CORS_ORIGINS", "")
+    return [o.strip() for o in raw.split(",") if o.strip()]
+
+
+def _qsar_model_path() -> str:
+    """Server-side QSAR model location. Never taken from a request."""
+    return os.environ.get("TB_QSAR_MODEL_PATH", "models/qsar_model.pkl")
+
+
+def _multitask_model_path() -> str:
+    """Server-side multi-task model location. Never taken from a request."""
+    return os.environ.get("TB_MULTITASK_MODEL_PATH", "models/multitask/multitask_qsar.joblib")
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins(),
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
@@ -139,9 +157,9 @@ def get_descriptor_calculator() -> DescriptorCalculator:
     return _registry["descriptor_calc"]  # type: ignore
 
 
-def get_qsar_model(model_path: str = "models/qsar_model.pkl") -> QSARModel | None:
+def get_qsar_model() -> QSARModel | None:
     if "qsar_model" not in _registry:
-        p = Path(model_path)
+        p = Path(_qsar_model_path())
         if p.exists():
             _registry["qsar_model"] = QSARModel.load(str(p))
             logger.info(f"QSAR model loaded from {p}")
@@ -189,21 +207,26 @@ _MAX_SMILES_LEN = 500  # longest drug-like molecule rarely exceeds 200 chars
 
 
 class ActivityRequest(BaseModel):
-    smiles: list[str] = Field(..., min_items=1, max_items=10_000, description="List of SMILES")
-    model_path: str = Field("models/qsar_model.pkl", description="Path to trained QSAR model")
+    # extra="forbid": a client-supplied model_path (or any unknown field) is a 422, never ignored
+    model_config = ConfigDict(extra="forbid")
 
-    @validator("smiles", each_item=True)
+    smiles: list[str] = Field(..., min_length=1, max_length=10_000, description="List of SMILES")
+
+    @field_validator("smiles")
     @classmethod
-    def validate_smiles_string(cls, v):
-        if not v or not v.strip():
-            raise ValueError("SMILES must not be empty")
-        v = v.strip()
-        if len(v) > _MAX_SMILES_LEN:
-            raise ValueError(
-                f"SMILES too long ({len(v)} chars > {_MAX_SMILES_LEN}). "
-                "Likely invalid or an injection attempt."
-            )
-        return v
+    def validate_smiles_string(cls, values: list[str]) -> list[str]:
+        cleaned = []
+        for v in values:
+            if not v or not v.strip():
+                raise ValueError("SMILES must not be empty")
+            v = v.strip()
+            if len(v) > _MAX_SMILES_LEN:
+                raise ValueError(
+                    f"SMILES too long ({len(v)} chars > {_MAX_SMILES_LEN}). "
+                    "Likely invalid or an injection attempt."
+                )
+            cleaned.append(v)
+        return cleaned
 
 
 class MoleculeResult(BaseModel):
@@ -236,7 +259,9 @@ class GenerationResponse(BaseModel):
 
 
 class BatchScreeningRequest(BaseModel):
-    smiles_list: list[str] = Field(..., min_items=1, max_items=100_000)
+    model_config = ConfigDict(extra="forbid")
+
+    smiles_list: list[str] = Field(..., min_length=1, max_length=100_000)
     activity_threshold: float = Field(7.0, description="pIC50 threshold for 'active' label")
     top_k: int = Field(100, ge=1, le=10_000, description="Return top-K predicted compounds")
 
@@ -369,9 +394,9 @@ async def model_info():
 @app.post("/predict/activity", response_model=ActivityResponse)
 async def predict_activity(request: ActivityRequest, background_tasks: BackgroundTasks):
     t0 = time.time()
-    model = get_qsar_model(request.model_path)
+    model = get_qsar_model()
     if model is None:
-        raise HTTPException(status_code=503, detail=f"Model not found: {request.model_path}")
+        raise HTTPException(status_code=503, detail="No model loaded")
 
     results = [_predict_one(smi, model) for smi in request.smiles]
     n_valid = sum(r.valid for r in results)
@@ -382,17 +407,10 @@ async def predict_activity(request: ActivityRequest, background_tasks: Backgroun
     # Async drift detection — does not block the response
     valid_results = [r for r in results if r.valid and r.error is None]
     if valid_results and model.feature_names:
-        feat_matrix = np.array(
-            [
-                [_smiles_to_features(r.canonical_smiles or r.smiles)]
-                for r in valid_results
-                if _smiles_to_features(r.canonical_smiles or r.smiles) is not None
-            ]
-        )
-        if feat_matrix.ndim == 3:
-            feat_matrix = feat_matrix.squeeze(1)
-        if feat_matrix.size > 0:
-            background_tasks.add_task(_background_drift_check, feat_matrix)
+        feats = [_smiles_to_features(r.canonical_smiles or r.smiles) for r in valid_results]
+        rows = [f[0] for f in feats if f is not None]
+        if rows:
+            background_tasks.add_task(_background_drift_check, np.vstack(rows))
 
     return ActivityResponse(
         results=results,
@@ -466,12 +484,13 @@ async def generation_metrics_endpoint(request: GenerationRequest):
 class ADMETRequest(BaseModel):
     smiles: list[str] = Field(..., min_length=1, max_length=100, description="List of SMILES")
 
-    @validator("smiles", each_item=True)
+    @field_validator("smiles")
     @classmethod
-    def validate_smiles_len(cls, v: str) -> str:
-        if len(v) > 500:
-            raise ValueError(f"SMILES too long ({len(v)} > 500 chars)")
-        return v
+    def validate_smiles_len(cls, values: list[str]) -> list[str]:
+        for v in values:
+            if len(v) > _MAX_SMILES_LEN:
+                raise ValueError(f"SMILES too long ({len(v)} > {_MAX_SMILES_LEN} chars)")
+        return values
 
 
 class ADMETEndpointResult(BaseModel):
@@ -557,22 +576,21 @@ async def predict_admet(request: ADMETRequest):
 
 
 class MultiTaskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     smiles: list[str] = Field(..., min_length=1, max_length=500)
     targets: list[str] = Field(
         default=["InhA", "KatG", "rpoB", "DprE1", "MmpL3"],
         description="TB targets to predict",
     )
-    model_path: str = Field(
-        default="models/multitask/multitask_qsar.joblib",
-        description="Path to trained MultiTaskQSAR model",
-    )
 
-    @validator("smiles", each_item=True)
+    @field_validator("smiles")
     @classmethod
-    def validate_smiles_len(cls, v: str) -> str:
-        if len(v) > 500:
-            raise ValueError("SMILES too long")
-        return v
+    def validate_smiles_len(cls, values: list[str]) -> list[str]:
+        for v in values:
+            if len(v) > _MAX_SMILES_LEN:
+                raise ValueError("SMILES too long")
+        return values
 
 
 class MultiTaskPrediction(BaseModel):
@@ -595,22 +613,21 @@ async def predict_multitask(request: MultiTaskRequest):
     (MC-Dropout) for each input SMILES.
     """
     t0 = time.time()
-    import os
-
     try:
         from data.multitask_loader import MultiTaskDataset, compute_descriptors
         from models.multitask_qsar import MultiTaskQSAR
     except ImportError as exc:
         raise HTTPException(status_code=503, detail="MultiTaskQSAR module unavailable") from exc
 
-    if not os.path.exists(request.model_path):
+    model_path = _multitask_model_path()
+    if not os.path.exists(model_path):
         raise HTTPException(
             status_code=404,
-            detail=f"Multi-task model not found at {request.model_path}. "
+            detail="Multi-task model not found on the server. "
             "Train it first with scripts/train_multitask.py",
         )
 
-    model = MultiTaskQSAR.load(request.model_path)
+    model = MultiTaskQSAR.load(model_path)
     dummy_ds = MultiTaskDataset(
         request.smiles, {t: np.full(len(request.smiles), np.nan) for t in request.targets}
     )
