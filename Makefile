@@ -44,14 +44,13 @@ test-regression:
 
 # Code quality
 lint:
-	black --check --line-length=100 $(SRC_DIR)/ $(TESTS_DIR)/ $(SCRIPTS_DIR)/
-	isort --check-only --profile=black $(SRC_DIR)/ $(TESTS_DIR)/ $(SCRIPTS_DIR)/
-	flake8 $(SRC_DIR)/ $(TESTS_DIR)/ --max-line-length=100 --extend-ignore=E203,W503
-	mypy $(SRC_DIR)/ --ignore-missing-imports --no-strict-optional
+	ruff check $(SRC_DIR)/ $(TESTS_DIR)/ $(SCRIPTS_DIR)/
+	ruff format --check $(SRC_DIR)/ $(TESTS_DIR)/ $(SCRIPTS_DIR)/
+	mypy
 
 format:
-	black --line-length=100 $(SRC_DIR)/ $(TESTS_DIR)/ $(SCRIPTS_DIR)/
-	isort --profile=black $(SRC_DIR)/ $(TESTS_DIR)/ $(SCRIPTS_DIR)/
+	ruff check --fix $(SRC_DIR)/ $(TESTS_DIR)/ $(SCRIPTS_DIR)/
+	ruff format $(SRC_DIR)/ $(TESTS_DIR)/ $(SCRIPTS_DIR)/
 
 # Training commands
 train-qsar:
@@ -120,10 +119,10 @@ help:
 	@echo "Available targets:"
 	@echo "  install       - Install production dependencies"
 	@echo "  install-dev   - Install development dependencies"
-	@echo "  test          - Run tests (excluding slow tests)"
+	@echo "  test          - Run tests (without test_alphafold/test_docking)"
 	@echo "  test-all      - Run all tests with coverage report"
 	@echo "  lint          - Run code quality checks"
-	@echo "  format        - Format code with black and isort"
+	@echo "  format        - Format code with ruff"
 	@echo "  train-qsar    - Train QSAR model"
 	@echo "  train-gnn     - Train GNN model"
 	@echo "  train-vae     - Train VAE generative model"

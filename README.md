@@ -197,4 +197,4 @@ Not part of that dissertation's formal body of work.
 
 ---
 
-**Version:** 0.5.0 — see [Status & Known Limitations](#-status--known-limitations) for what's actually working.
+**Version:** 0.2.0 — see [Status & Known Limitations](#-status--known-limitations) for what's actually working.

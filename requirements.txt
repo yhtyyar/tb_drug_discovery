@@ -56,10 +56,8 @@ pytest>=7.4.0
 pytest-cov>=4.1.0
 
 # Code Quality
-black>=23.0.0
-flake8>=6.0.0
 mypy>=1.5.0
-isort>=5.12.0
+ruff==0.17.8
 
 # Type hints
 typing-extensions>=4.8.0
