@@ -1,18 +1,19 @@
-"""Protein-ligand complex prediction and analysis.
+"""Protein-ligand complex analysis.
 
-This module provides specialized tools for predicting and analyzing
-protein-ligand complexes using AlphaFold 3 and complementary methods.
+This module analyses a protein-ligand complex that already exists as a PDB
+structure — from docking, from the PDB itself, or from any other source. It
+does not predict complexes: ColabFold takes a FASTA sequence and cannot place
+a ligand, and there is no remote AlphaFold Server path in this repo.
 
 Features:
-- Complex structure prediction
 - Binding pose analysis
 - Interaction fingerprinting
 - Comparison with docking results
 
 Example:
-    >>> predictor = ComplexPredictor(alphafold_client)
-    >>> complex = predictor.predict(protein_seq, ligand_smiles)
-    >>> interactions = predictor.analyze_interactions(complex)
+    >>> predictor = ComplexPredictor()
+    >>> analysis = predictor.analyze_complex(prediction, ligand_smiles)
+    >>> summary = analysis.get_interaction_summary()
 """
 
 from dataclasses import dataclass, field
@@ -30,7 +31,7 @@ try:
 except ImportError:
     HAS_RDKIT = False
 
-from .client import AlphaFoldClient, PredictionResult
+from .client import PredictionResult
 from .structure_analysis import BindingSite, StructureAnalyzer
 
 
@@ -106,26 +107,20 @@ class ComplexAnalysis:
 
 
 class ComplexPredictor:
-    """Predictor for protein-ligand complex structures.
+    """Interaction analysis for protein-ligand complex structures.
 
-    Combines AlphaFold 3 predictions with interaction analysis
-    to provide comprehensive complex characterization.
-
-    Args:
-        client: AlphaFoldClient instance.
+    Takes a complex that is already modelled as a PDB structure and
+    characterises its protein-ligand interactions.
 
     Example:
-        >>> client = AlphaFoldClient()
-        >>> predictor = ComplexPredictor(client)
-        >>> result = predictor.predict_and_analyze(
-        ...     protein_sequence="MKFLILLFNILC...",
-        ...     ligand_smiles="CC(=O)Oc1ccccc1C(=O)O"
+        >>> predictor = ComplexPredictor()
+        >>> analysis = predictor.analyze_complex(
+        ...     prediction,  # PredictionResult holding the complex PDB
+        ...     ligand_smiles="CC(=O)Oc1ccccc1C(=O)O",
         ... )
     """
 
-    def __init__(self, client: AlphaFoldClient | None = None):
-        self.client = client or AlphaFoldClient()
-
+    def __init__(self) -> None:
         # Interaction distance cutoffs
         self.cutoffs = {
             "hydrogen_bond": 3.5,
@@ -138,57 +133,15 @@ class ComplexPredictor:
 
         logger.info("ComplexPredictor initialized")
 
-    def predict(
-        self,
-        protein_sequence: str,
-        ligand_smiles: str,
-        name: str = "complex",
-    ) -> PredictionResult:
-        """Predict protein-ligand complex structure.
-
-        Args:
-            protein_sequence: Protein amino acid sequence.
-            ligand_smiles: Ligand SMILES string.
-            name: Name for the prediction job.
-
-        Returns:
-            PredictionResult with complex structure.
-        """
-        return self.client.predict_complex(protein_sequence, ligand_smiles, name)
-
-    def predict_and_analyze(
-        self,
-        protein_sequence: str,
-        ligand_smiles: str,
-        name: str = "complex",
-    ) -> tuple[PredictionResult, ComplexAnalysis]:
-        """Predict complex and perform full analysis.
-
-        Args:
-            protein_sequence: Protein sequence.
-            ligand_smiles: Ligand SMILES.
-            name: Job name.
-
-        Returns:
-            Tuple of (PredictionResult, ComplexAnalysis).
-        """
-        # Predict structure
-        result = self.predict(protein_sequence, ligand_smiles, name)
-
-        # Analyze complex
-        analysis = self.analyze_complex(result, ligand_smiles)
-
-        return result, analysis
-
     def analyze_complex(
         self,
         prediction: PredictionResult,
         ligand_smiles: str,
     ) -> ComplexAnalysis:
-        """Analyze protein-ligand interactions in predicted complex.
+        """Analyze protein-ligand interactions in a complex structure.
 
         Args:
-            prediction: AlphaFold prediction result.
+            prediction: Complex structure (PDB string + optional pLDDT).
             ligand_smiles: Original ligand SMILES.
 
         Returns:
@@ -524,49 +477,15 @@ class ComplexPredictor:
             "docking_binding_energy": docking_analysis.binding_energy_estimate,
         }
 
-    def batch_predict(
-        self,
-        protein_sequence: str,
-        ligand_smiles_list: list[str],
-        max_concurrent: int = 5,
-    ) -> list[tuple[str, PredictionResult, ComplexAnalysis]]:
-        """Predict complexes for multiple ligands.
-
-        Args:
-            protein_sequence: Protein sequence.
-            ligand_smiles_list: List of ligand SMILES.
-            max_concurrent: Maximum concurrent jobs.
-
-        Returns:
-            List of (smiles, prediction, analysis) tuples.
-        """
-        results = []
-
-        for i, smiles in enumerate(ligand_smiles_list):
-            logger.info(f"Processing ligand {i + 1}/{len(ligand_smiles_list)}")
-
-            try:
-                prediction, analysis = self.predict_and_analyze(
-                    protein_sequence,
-                    smiles,
-                    name=f"complex_{i}",
-                )
-                results.append((smiles, prediction, analysis))
-
-            except Exception as e:
-                logger.error(f"Failed to process {smiles}: {e}")
-                continue
-
-        return results
-
     def rank_ligands(
         self,
         results: list[tuple[str, PredictionResult, ComplexAnalysis]],
     ) -> list[tuple[str, float, ComplexAnalysis]]:
-        """Rank ligands by predicted binding affinity.
+        """Rank ligands by estimated binding affinity.
 
         Args:
-            results: Output from batch_predict.
+            results: (smiles, structure, analysis) tuples, one per ligand,
+                built from ``analyze_complex``.
 
         Returns:
             Sorted list of (smiles, score, analysis) tuples.

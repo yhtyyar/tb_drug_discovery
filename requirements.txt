@@ -65,10 +65,10 @@ typing-extensions>=4.8.0
 # Logging
 loguru>=0.7.0
 
-# API requests (for ChEMBL and AlphaFold)
+# API requests (for ChEMBL)
 requests>=2.31.0
 
-# Bioinformatics (for AlphaFold integration)
+# Bioinformatics (PDB parsing for structure analysis)
 biopython>=1.82
 
 # Documentation

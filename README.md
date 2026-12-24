@@ -24,8 +24,8 @@ This project implements:
 - **Graph Neural Networks**: GCN/MPNN for molecular property prediction
 - **Molecular Docking**: AutoDock Vina integration for binding analysis
 - **Generative Models**: VAE, Conditional VAE and Diffusion models for molecular design
-- **Structure Prediction**: AlphaFold/ColabFold client (see limitations — the
-  remote AlphaFold Server path does not work)
+- **Structure Prediction**: local ColabFold client plus PDB structure and
+  protein-ligand interaction analysis (ColabFold is installed separately)
 - **Active Learning, Multi-task QSAR, ADMET, Knowledge Graph**: exploratory
   modules, see limitations
 
@@ -120,8 +120,8 @@ end-to-end (see the data note below).
 | Multi-task QSAR (shared MLP encoder) | ✅ Working | Fixed 2026-07: encoder backprop previously only updated single-layer configs |
 | Conditional VAE / REINVENT-style fine-tuning | ⚠️ Prototype | Latent-space policy-gradient fine-tuning is a simplified NES-style approximation, not full sequence-level RL through the decoder |
 | ADMET predictor | ❌ Mostly noise by default | Only Lipinski/Veber/solubility/BBB rules are real out of the box. hERG/Ames/hepatotoxicity/Caco2/bioavailability/CYP predictions are RandomForests fit on random labels until you call `fit_endpoint()` with real assay data — check `result.unfitted_endpoints` |
-| AlphaFold client (remote) | ❌ Non-functional | Targets a Google AlphaFold Server API that doesn't exist publicly; will raise after retries by design |
-| AlphaFold client (local/ColabFold) | ⚠️ Real code, external deps required | Needs a manual ColabFold + model-weights install, not bundled |
+| AlphaFold client (local/ColabFold) | ⚠️ Real code, external deps required | Shells out to `colabfold_batch`; needs a manual ColabFold + model-weights install, not bundled. Without the binary `predict_structure()` raises instead of returning anything |
+| Protein-ligand interaction analysis | ✅ Working | Runs on any complex PDB (docking output, PDB entry); contacts, H-bonds, hydrophobic/salt-bridge detection, docking comparison |
 | Knowledge graph (TransE/RotatE) | ⚠️ Real algorithm, toy data | Correct embedding training, but only ~12 hand-typed entities — not backed by ChEMBL/DrugBank ingestion |
 
 **No dataset is committed to this repo** (`data/raw/`, `data/processed/` are
