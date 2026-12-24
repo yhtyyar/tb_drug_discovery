@@ -18,6 +18,7 @@ Example:
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -110,10 +111,10 @@ class MCDropout(UncertaintyEstimator):
                 else:
                     predictions.append(pred)
 
-        predictions = np.array(predictions)
+        pred_arr = np.array(predictions)
 
-        mean = predictions.mean(axis=0)
-        std = predictions.std(axis=0)
+        mean = pred_arr.mean(axis=0)
+        std = pred_arr.std(axis=0)
 
         return mean, std
 
@@ -148,7 +149,7 @@ class DeepEnsemble(UncertaintyEstimator):
 
     def __init__(
         self,
-        model_fn: callable,
+        model_fn: Callable[[], Any],
         n_models: int = 5,
     ):
         self.model_fn = model_fn
@@ -210,10 +211,10 @@ class DeepEnsemble(UncertaintyEstimator):
             pred = model.predict(X)
             predictions.append(pred)
 
-        predictions = np.array(predictions)
+        pred_arr = np.array(predictions)
 
-        mean = predictions.mean(axis=0)
-        std = predictions.std(axis=0)
+        mean = pred_arr.mean(axis=0)
+        std = pred_arr.std(axis=0)
 
         return mean, std
 

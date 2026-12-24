@@ -6,6 +6,8 @@ model retraining might be needed.
 Uses Kolmogorov-Smirnov test for univariate drift detection.
 """
 
+from typing import Any
+
 import numpy as np
 from loguru import logger
 from scipy.stats import ks_2samp
@@ -51,7 +53,7 @@ class DescriptorDriftDetector:
         logger.info(f"Drift detector fitted on {len(X_reference)} reference samples")
         return self
 
-    def detect(self, X_new: np.ndarray) -> dict[str, object]:
+    def detect(self, X_new: np.ndarray) -> dict[str, Any]:
         """Detect drift in new data.
 
         Args:
@@ -91,7 +93,7 @@ class DescriptorDriftDetector:
         # Sort by p-value (most significant first)
         drifted.sort(key=lambda x: x[2])
 
-        result = {
+        result: dict[str, Any] = {
             "n_features_drifted": len(drifted),
             "fraction_drifted": len(drifted) / n_features if n_features > 0 else 0.0,
             "drifted_features": drifted,
@@ -160,7 +162,7 @@ class PopulationDriftDetector:
         distances = np.sqrt(np.sum(diff @ self.cov_inv_ * diff, axis=1))
         return distances
 
-    def detect(self, X_new: np.ndarray) -> dict[str, object]:
+    def detect(self, X_new: np.ndarray) -> dict[str, Any]:
         """Detect drift using mean Mahalanobis distance."""
         distances = self.mahalanobis_distance(X_new)
         mean_distance = float(distances.mean())

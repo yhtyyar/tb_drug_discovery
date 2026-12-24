@@ -46,7 +46,8 @@ Thank you for your interest in contributing to this project!
 2. **Run linting:**
    ```bash
    ruff check src/ tests/ scripts/
-   mypy src/ --ignore-missing-imports
+   mypy                      # scope is set in pyproject.toml
+   bandit -r src/ -x src/models/chemberta.py --severity-level medium --confidence-level medium
    ```
 
 3. **Run tests:**

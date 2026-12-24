@@ -19,7 +19,7 @@ References:
     Guo et al. (2017) — On Calibration of Modern Neural Networks
 """
 
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 from loguru import logger
@@ -64,7 +64,7 @@ class QSARCalibrator:
 
         self.model = model
         self.method = method
-        self._calibrator = None
+        self._calibrator: Any = None
         self._temperature: float = 1.0
         self.is_fitted = False
 

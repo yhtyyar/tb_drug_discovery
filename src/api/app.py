@@ -182,12 +182,12 @@ def _background_drift_check(feature_matrix: np.ndarray) -> None:
 
     try:
         ref_data = np.load(str(ref_path))
-        detector = DescriptorDriftDetector(significance_level=0.01)
+        detector = DescriptorDriftDetector(alpha=0.01)
         detector.fit(ref_data)
         result = detector.detect(feature_matrix)
 
         if result.get("drift_detected"):
-            n_drifted = result.get("n_drifted_features", 0)
+            n_drifted = result.get("n_features_drifted", 0)
             logger.warning(
                 f"[DRIFT] {n_drifted} features drifted vs reference "
                 f"(p<0.01, batch_size={len(feature_matrix)}). "

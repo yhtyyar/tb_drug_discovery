@@ -323,8 +323,8 @@ jupyter notebook notebooks/
 ruff format src/ tests/ scripts/
 ruff check --fix src/ tests/ scripts/
 
-# Проверка типов
-mypy src/
+# Проверка типов (область проверки задана в pyproject.toml)
+mypy
 ```
 
 ### Быстрые примеры

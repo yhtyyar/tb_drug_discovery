@@ -10,7 +10,7 @@ Key design decisions:
 """
 
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import joblib
 import numpy as np
@@ -238,7 +238,7 @@ class DataPreprocessor:
         val_size: float = 0.15,
         stratify: bool = False,
         scale: bool = True,
-    ) -> dict[str, np.ndarray]:
+    ) -> dict[str, Any]:
         """Full preparation: split → impute → scale, all in one call.
 
         Guarantees correct order: scaler is fit ONLY on X_train.

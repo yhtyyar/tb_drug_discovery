@@ -294,7 +294,7 @@ def compute_descriptors(
         from rdkit import Chem
         from rdkit.Chem import MACCSkeys, rdFingerprintGenerator
 
-        fps = []
+        fps: list[np.ndarray] = []
         gen = rdFingerprintGenerator.GetMorganGenerator(radius=radius, fpSize=n_bits)
 
         for smi in dataset.smiles:
@@ -308,7 +308,7 @@ def compute_descriptors(
                 from rdkit.Chem import RDKFingerprint
 
                 fp_obj = RDKFingerprint(mol, fpSize=n_bits)
-                arr = np.zeros(n_bits, dtype=np.float32)
+                arr: np.ndarray = np.zeros(n_bits, dtype=np.float32)
                 for bit in fp_obj.GetOnBits():
                     arr[bit] = 1.0
                 fp = arr
@@ -374,7 +374,9 @@ def _scaffold_indices(
         n_train = int(n * frac_train)
         n_val = int(n * frac_val)
 
-        train_idx, val_idx, test_idx = [], [], []
+        train_idx: list[int] = []
+        val_idx: list[int] = []
+        test_idx: list[int] = []
         for g in groups:
             if len(train_idx) < n_train:
                 train_idx.extend(g)

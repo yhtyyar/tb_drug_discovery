@@ -222,7 +222,7 @@ def nested_cross_validation(
         logger.debug(f"Outer fold {fold_idx + 1}: Best params = {grid_search.best_params_}")
 
     # Aggregate results
-    results = {
+    results: dict[str, Any] = {
         "fold_results": fold_results,
         "best_params_per_fold": best_params_per_fold,
     }

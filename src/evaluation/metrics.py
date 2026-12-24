@@ -233,7 +233,7 @@ def calculate_bedroc(
     ranks = np.where(y_true[sorted_indices] == 1)[0] + 1  # 1-indexed ranks
 
     # Calculate BEDROC
-    s = np.sum(np.exp(-alpha * ranks / n))
+    s: float = float(np.sum(np.exp(-alpha * ranks / n)))
 
     # Random and perfect scores
     ra = n_actives / n
