@@ -494,17 +494,24 @@ class ADMETRequest(BaseModel):
 
 
 class ADMETEndpointResult(BaseModel):
+    """ADMET endpoints for one compound.
+
+    `null` on an endpoint means it has no trained model on this server (see
+    `unavailable_endpoints`), not a predicted zero.
+    """
+
     smiles: str
     solubility_log_s: float
     bbb_penetration: float
     herg_inhibition: float
-    ames_mutagenicity: float
-    hepatotoxicity: float
-    oral_bioavailability: float
+    ames_mutagenicity: float | None
+    hepatotoxicity: float | None
+    oral_bioavailability: float | None
     qed: float
     lipinski_pass: bool
     admet_score: float
     concerns: list[str]
+    unavailable_endpoints: list[str]
 
 
 class ADMETResponse(BaseModel):
@@ -516,8 +523,10 @@ class ADMETResponse(BaseModel):
 async def predict_admet(request: ADMETRequest):
     """Run ADMET property prediction for a list of SMILES.
 
-    Returns absorption, distribution, metabolism, excretion, and toxicity
-    predictions for each compound plus a composite ADMET score.
+    Returns the endpoints this server can actually predict — rule-based
+    absorption/distribution/toxicity estimates plus a composite score over
+    them. Endpoints whose model was never fitted on assay data come back as
+    `null` and are named in `unavailable_endpoints`.
     """
     t0 = time.time()
     try:
@@ -544,6 +553,7 @@ async def predict_admet(request: ADMETRequest):
                     lipinski_pass=r.lipinski_pass,
                     admet_score=r.admet_score,
                     concerns=r.flag_concerns(),
+                    unavailable_endpoints=r.unavailable_endpoints,
                 )
             )
         except Exception as exc:
@@ -554,13 +564,14 @@ async def predict_admet(request: ADMETRequest):
                     solubility_log_s=0.0,
                     bbb_penetration=0.0,
                     herg_inhibition=0.0,
-                    ames_mutagenicity=0.0,
-                    hepatotoxicity=0.0,
-                    oral_bioavailability=0.0,
+                    ames_mutagenicity=None,
+                    hepatotoxicity=None,
+                    oral_bioavailability=None,
                     qed=0.0,
                     lipinski_pass=False,
                     admet_score=0.0,
                     concerns=["prediction_failed"],
+                    unavailable_endpoints=[],
                 )
             )
 

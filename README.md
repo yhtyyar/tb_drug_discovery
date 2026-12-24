@@ -12,8 +12,8 @@
 read the [caveats](#-results) before quoting these numbers). The GNN, generative and docking modules are
 implemented and unit-tested, but not trained or validated on real data.
 
-Built solo as a personal project, with AI assistance (Claude). The test suite (463 passed, 5 skipped for missing Vina/OpenBabel, network or a trained VAE; CPU only) passes
-locally on Python 3.11, with 52 % line coverage. Module-by-module status is in
+Built solo as a personal project, with AI assistance (Claude). The test suite (468 passed, 5 skipped for missing Vina/OpenBabel, network or a trained VAE; CPU only) passes
+locally on Python 3.11, with 54 % coverage (statements + branches). Module-by-module status is in
 [Status & Known Limitations](#-status--known-limitations); the pipeline design is in
 [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
 
@@ -24,9 +24,11 @@ This project implements:
 - **Graph Neural Networks**: GCN/MPNN for molecular property prediction
 - **Molecular Docking**: AutoDock Vina integration for binding analysis
 - **Generative Models**: VAE, Conditional VAE and Diffusion models for molecular design
-- **Structure Prediction**: AlphaFold/ColabFold client (see limitations — the
-  remote AlphaFold Server path does not work)
-- **Active Learning, Multi-task QSAR, ADMET, Knowledge Graph**: exploratory
+- **Structure Prediction**: local ColabFold client plus PDB structure and
+  protein-ligand interaction analysis (ColabFold is installed separately)
+- **ADMET**: rule-based absorption/distribution/toxicity filters; the
+  fingerprint endpoints need your own assay data (see limitations)
+- **Active Learning, Multi-task QSAR, Knowledge Graph**: exploratory
   modules, see limitations
 
 ## 📊 Results
@@ -109,6 +111,12 @@ docstrings. "Verified" means tests pass and the logic was manually traced;
 it does not mean the model has been validated on a real, published dataset
 end-to-end (see the data note below).
 
+Code that could not work was deleted rather than shipped behind a warning: the
+REINFORCE fine-tuner that never updated any weights, and the AlphaFold Server
+remote client that targeted an API which does not exist publicly. The ADMET
+endpoints that used to answer from a model fit on random labels now refuse to
+answer at all.
+
 | Module | Status | Notes |
 |---|---|---|
 | QSAR (RandomForest) | ✅ Working | Scaffold-split, calibration, applicability domain, SHAP — all real |
@@ -119,11 +127,10 @@ end-to-end (see the data note below).
 | Bayesian optimization | ✅ Working | From-scratch GP + UCB/EI/PI, verified |
 | Multi-task QSAR (shared MLP encoder) | ✅ Working | Fixed 2026-07: encoder backprop previously only updated single-layer configs |
 | Conditional VAE / REINVENT-style fine-tuning | ⚠️ Prototype | Latent-space policy-gradient fine-tuning is a simplified NES-style approximation, not full sequence-level RL through the decoder |
-| ADMET predictor | ❌ Mostly noise by default | Only Lipinski/Veber/solubility/BBB rules are real out of the box. hERG/Ames/hepatotoxicity/Caco2/bioavailability/CYP predictions are RandomForests fit on random labels until you call `fit_endpoint()` with real assay data — check `result.unfitted_endpoints` |
-| AlphaFold client (remote) | ❌ Non-functional | Targets a Google AlphaFold Server API that doesn't exist publicly; will raise after retries by design |
-| AlphaFold client (local/ColabFold) | ⚠️ Real code, external deps required | Needs a manual ColabFold + model-weights install, not bundled |
+| ADMET predictor | ⚠️ Rules only, ML endpoints need data | Lipinski/Veber, ESOL solubility, BBB and hERG rules are real and always returned. Ames/hepatotoxicity/Caco2/bioavailability/CYP have no trained weights here: they come back as `null`, are listed in `result.unavailable_endpoints` and are excluded from the composite score, until `fit_endpoint()` is called with real assay data. `ppb_fraction`, `vd` and `half_life_log_h` are one-line physicochemical heuristics, not fitted models |
+| AlphaFold client (local/ColabFold) | ⚠️ Real code, external deps required | Shells out to `colabfold_batch`; needs a manual ColabFold + model-weights install, not bundled. Without the binary `predict_structure()` raises instead of returning anything |
+| Protein-ligand interaction analysis | ✅ Working | Runs on any complex PDB (docking output, PDB entry); contacts, H-bonds, hydrophobic/salt-bridge detection, docking comparison |
 | Knowledge graph (TransE/RotatE) | ⚠️ Real algorithm, toy data | Correct embedding training, but only ~12 hand-typed entities — not backed by ChEMBL/DrugBank ingestion |
-| RL fine-tuner (`REINFORCEFinetuner`) | ❌ Non-functional | Samples and scores molecules but never calls `.backward()`/an optimizer — logs statistics only, does not update the generator |
 
 **No dataset is committed to this repo** (`data/raw/`, `data/processed/` are
 empty). Any headline metric you see referenced in old commit messages was
@@ -159,7 +166,7 @@ pytest tests/ --cov=src --cov-report=html
 
 Install CPU `torch` (`pip install "torch<2.10" --index-url https://download.pytorch.org/whl/cpu`) before
 `requirements.txt` if you do not need a GPU. Tests that need external tools (AutoDock Vina, Open Babel) or the
-network are skipped with a reason. Line coverage is about 52 %: the core QSAR/data/evaluation code is well covered,
+network are skipped with a reason. Coverage is about 54 %: the core QSAR/data/evaluation code is well covered,
 the exploratory modules much less (`src/pipeline`, `src/utils` are at 0 %).
 
 ## 🌐 API

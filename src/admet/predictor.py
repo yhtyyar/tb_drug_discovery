@@ -1,14 +1,18 @@
-"""ADMET property predictors using RDKit-computable descriptors + trained classifiers.
+"""ADMET property predictors using RDKit-computable descriptors.
 
 Each endpoint is modelled independently:
-  - Rule-based estimates from physicochemical properties (Lipinski, Veber, etc.)
-  - ML models (Random Forest) trained on public datasets (placeholders with
-    sensible priors when no training data is available — use train_admet.py
-    to fit on real data and replace the defaults)
+  - Rule-based estimates from physicochemical properties (Lipinski, Veber,
+    ESOL solubility, BBB and hERG rules). These work out of the box.
+  - ML endpoints (Random Forest on Morgan fingerprints): Ames, hepatotoxicity,
+    Caco-2, oral bioavailability and the five CYP isoforms. No trained weights
+    ship with this repo, so these endpoints are *unavailable* until
+    ``ADMETPredictor.fit_endpoint()`` is called with real assay data. An
+    unavailable endpoint is reported as ``None`` and listed in
+    ``ADMETResult.unavailable_endpoints``; it is never guessed.
 
 All predictors expose a common interface:
-    predict(smiles: str) -> float   (probability or continuous value)
-    predict_batch(smiles_list) -> NDArray
+    predict(smiles: str) -> ADMETResult
+    predict_batch(smiles_list) -> list[ADMETResult]
 """
 
 from __future__ import annotations
@@ -152,14 +156,11 @@ def predict_herg_rule(props: dict[str, float]) -> float:
 
 
 class _EndpointModel:
-    """RF endpoint that MUST be fit on real data via fit(X, y) to mean anything.
+    """RF endpoint that must be fit on real data via fit(X, y) before use.
 
-    ⚠️ Until fit() is called with real labelled data, predict() falls back to
-    a "prior" fit on random features and random labels (see _lazy_prior). That
-    prior carries no chemical information whatsoever — it is not a crude or
-    weak baseline, it is noise, and its output should not be trusted or
-    reported as a real ADMET prediction. It exists only so predict() always
-    returns a float instead of raising, e.g. during pipeline smoke-tests.
+    No weights ship with this repo, so an endpoint is unavailable until
+    ``fit()`` is called. ``predict()`` on an unfitted endpoint raises instead
+    of inventing a number; callers use ``is_fitted`` to decide.
     """
 
     def __init__(self, name: str, task: str = "classification", n_bits: int = 1024) -> None:
@@ -167,37 +168,7 @@ class _EndpointModel:
         self.task = task  # 'classification' | 'regression'
         self.n_bits = n_bits
         self._model: Any | None = None
-        self._is_fitted = False
-        self.is_real: bool = False  # True only after fit() with real data
-
-    def _lazy_prior(self) -> None:
-        """Fit a model on random noise so prediction is never undefined.
-
-        This is NOT a baseline model — the labels are random. Any value
-        produced through this path is meaningless and must be flagged to
-        callers (see ADMETResult.unfitted_endpoints).
-        """
-        from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-
-        rng = np.random.default_rng(42)
-        n = 200
-        X = rng.random((n, self.n_bits)).astype(np.float32)
-        if self.task == "classification":
-            y = rng.integers(0, 2, n)
-            self._model = RandomForestClassifier(n_estimators=10, random_state=42)
-        else:
-            y = rng.normal(0, 1, n)
-            self._model = RandomForestRegressor(n_estimators=10, random_state=42)
-        self._model.fit(X, y)
-        self._is_fitted = True
-        logger.warning(
-            "ADMET endpoint '%s' has never been fit on real data — predict() "
-            "is returning noise from a model trained on random labels. Call "
-            "ADMETPredictor.fit_endpoint('%s', smiles, y) with real assay data "
-            "before trusting this endpoint.",
-            self.name,
-            self.name,
-        )
+        self.is_fitted: bool = False
 
     def fit(self, X: NDArray, y: NDArray) -> None:
         from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
@@ -211,12 +182,15 @@ class _EndpointModel:
                 n_estimators=100, max_depth=None, random_state=42, n_jobs=-1
             )
         self._model.fit(X, y)
-        self._is_fitted = True
-        self.is_real = True
+        self.is_fitted = True
 
     def predict(self, fp: NDArray) -> float:
-        if not self._is_fitted:
-            self._lazy_prior()
+        if not self.is_fitted:
+            raise RuntimeError(
+                f"ADMET endpoint '{self.name}' has no trained model. Call "
+                f"ADMETPredictor.fit_endpoint('{self.name}', smiles, y) with "
+                "real assay data first."
+            )
         fp2d = fp.reshape(1, -1)
         if self.task == "classification":
             return float(self._model.predict_proba(fp2d)[0, 1])
@@ -231,32 +205,39 @@ class _EndpointModel:
 
 @dataclass
 class ADMETResult:
+    """ADMET endpoints for one compound.
+
+    Endpoints typed ``float | None`` need a model fit on real assay data;
+    ``None`` means "not predicted" (see ``unavailable_endpoints``), never
+    "predicted as zero".
+    """
+
     smiles: str
 
     # Absorption
     solubility_log_s: float = 0.0
-    caco2_permeability: float = 0.5  # probability high permeability
-    oral_bioavailability: float = 0.5
+    caco2_permeability: float | None = None  # probability high permeability (ML)
+    oral_bioavailability: float | None = None  # ML
 
     # Distribution
     bbb_penetration: float = 0.5
     ppb_fraction: float = 0.9  # plasma protein binding (fraction)
     vd: float = 0.5  # volume of distribution (L/kg, log-scale)
 
-    # Metabolism
-    cyp1a2_inhibition: float = 0.0
-    cyp2c9_inhibition: float = 0.0
-    cyp2c19_inhibition: float = 0.0
-    cyp2d6_inhibition: float = 0.0
-    cyp3a4_inhibition: float = 0.0
+    # Metabolism (ML)
+    cyp1a2_inhibition: float | None = None
+    cyp2c9_inhibition: float | None = None
+    cyp2c19_inhibition: float | None = None
+    cyp2d6_inhibition: float | None = None
+    cyp3a4_inhibition: float | None = None
 
     # Excretion
     half_life_log_h: float = 0.0  # log10(half-life in hours)
 
     # Toxicity
-    herg_inhibition: float = 0.0
-    ames_mutagenicity: float = 0.0
-    hepatotoxicity: float = 0.0
+    herg_inhibition: float = 0.0  # rule-based, blended with ML once fitted
+    ames_mutagenicity: float | None = None  # ML
+    hepatotoxicity: float | None = None  # ML
 
     # Drug-likeness
     qed: float = 0.5
@@ -264,26 +245,40 @@ class ADMETResult:
     veber_pass: bool = True
 
     # Overall
-    admet_score: float = 0.5  # composite (higher = better)
+    admet_score: float = 0.5  # composite over available endpoints (higher = better)
 
-    # Which ML endpoints above are noise (never fit on real data) — see
-    # ADMETPredictor.fit_endpoint(). Any endpoint listed here should not be
-    # trusted; admet_score is also unreliable if this list is non-empty.
-    unfitted_endpoints: list[str] = field(default_factory=list)
+    # ML endpoints with no trained model, reported as None above — see
+    # ADMETPredictor.fit_endpoint().
+    unavailable_endpoints: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         import dataclasses
 
         return dataclasses.asdict(self)
 
+    def cyp_inhibition(self) -> dict[str, float]:
+        """CYP isoforms with a prediction, by name (unavailable ones omitted)."""
+        values = {
+            "cyp1a2": self.cyp1a2_inhibition,
+            "cyp2c9": self.cyp2c9_inhibition,
+            "cyp2c19": self.cyp2c19_inhibition,
+            "cyp2d6": self.cyp2d6_inhibition,
+            "cyp3a4": self.cyp3a4_inhibition,
+        }
+        return {k: v for k, v in values.items() if v is not None}
+
     def flag_concerns(self) -> list[str]:
-        """Return list of human-readable ADMET concerns."""
+        """Return list of human-readable ADMET concerns.
+
+        Endpoints without a prediction raise no concern — absence of a value
+        is not evidence of safety, so check ``unavailable_endpoints`` too.
+        """
         concerns = []
         if self.herg_inhibition > 0.5:
             concerns.append(f"hERG inhibition risk: {self.herg_inhibition:.2f}")
-        if self.ames_mutagenicity > 0.5:
+        if self.ames_mutagenicity is not None and self.ames_mutagenicity > 0.5:
             concerns.append(f"Ames mutagenicity risk: {self.ames_mutagenicity:.2f}")
-        if self.hepatotoxicity > 0.5:
+        if self.hepatotoxicity is not None and self.hepatotoxicity > 0.5:
             concerns.append(f"Hepatotoxicity risk: {self.hepatotoxicity:.2f}")
         if self.solubility_log_s < -6:
             concerns.append(f"Poor solubility: logS={self.solubility_log_s:.2f}")
@@ -291,18 +286,10 @@ class ADMETResult:
             concerns.append("Fails Lipinski Ro5")
         if self.bbb_penetration < 0.3:
             concerns.append(f"Low BBB penetration: {self.bbb_penetration:.2f}")
-        n_cyp = sum(
-            v > 0.5
-            for v in [
-                self.cyp1a2_inhibition,
-                self.cyp2c9_inhibition,
-                self.cyp2c19_inhibition,
-                self.cyp2d6_inhibition,
-                self.cyp3a4_inhibition,
-            ]
-        )
+        cyp = self.cyp_inhibition()
+        n_cyp = sum(v > 0.5 for v in cyp.values())
         if n_cyp >= 2:
-            concerns.append(f"CYP inhibition: {n_cyp}/5 isoforms at risk")
+            concerns.append(f"CYP inhibition: {n_cyp}/{len(cyp)} isoforms at risk")
         return concerns
 
 
@@ -335,20 +322,18 @@ class ADMETPredictor:
     All ML endpoints use Morgan fingerprints (2048 bits).
     Rule-based endpoints use RDKit physicochemical descriptors.
 
-    ⚠️ Every ML endpoint (hERG*, Ames, hepatotoxicity, Caco2, oral
-    bioavailability, all 5 CYP isoforms) returns noise from a model fit on
-    random labels until you call ``fit_endpoint(name, smiles, y)`` with real
-    assay data — see ``_EndpointModel``. Check ``result.unfitted_endpoints``
-    before trusting any of those values or feeding them into ADMETFilter.
-    (*hERG is blended 50/50 with a real rule-based estimate, so it is only
-    half-noise by default.) Only the rule-based endpoints (Lipinski/Veber,
-    ESOL solubility, BBB rule) are real out of the box.
+    Out of the box only the rule-based endpoints are available: Lipinski/Veber,
+    ESOL solubility, the BBB rule and the hERG physicochemical rule. The ML
+    endpoints (Ames, hepatotoxicity, Caco2, oral bioavailability, the 5 CYP
+    isoforms, and the ML half of hERG) have no trained weights in this repo;
+    they stay ``None`` and are listed in ``result.unavailable_endpoints`` until
+    you call ``fit_endpoint(name, smiles, y)`` with real assay data.
 
     Usage
     -----
     predictor = ADMETPredictor()
     result = predictor.predict("CC(=O)Oc1ccccc1C(=O)O")
-    print(result.herg_inhibition, result.admet_score, result.unfitted_endpoints)
+    print(result.herg_inhibition, result.admet_score, result.unavailable_endpoints)
     """
 
     FP_BITS = 2048
@@ -365,10 +350,28 @@ class ADMETPredictor:
         self._caco2_model = _EndpointModel("caco2", task="classification", n_bits=self.FP_BITS)
         self._bioavail_model = _EndpointModel("bioavail", "classification", self.FP_BITS)
 
+    def _ml_models(self) -> dict[str, _EndpointModel]:
+        return {
+            "herg": self._herg_model,
+            "ames": self._ames_model,
+            "hepatotox": self._hepatotox_model,
+            "caco2": self._caco2_model,
+            "bioavail": self._bioavail_model,
+            **self._cyp_models,
+        }
+
+    @staticmethod
+    def _predict_or_none(model: _EndpointModel, fp: NDArray) -> float | None:
+        """Prediction from a fitted endpoint, or None when it has no model."""
+        return model.predict(fp) if model.is_fitted else None
+
     def predict(self, smiles: str) -> ADMETResult:
         props = _rdkit_props(smiles)
         if props is None:
-            return ADMETResult(smiles=smiles)
+            return ADMETResult(
+                smiles=smiles,
+                unavailable_endpoints=sorted(self._ml_models()),
+            )
 
         fp = _morgan_fp(smiles, n_bits=self.FP_BITS)
         rules = predict_lipinski(props)
@@ -376,16 +379,16 @@ class ADMETPredictor:
         bbb = predict_bbb_rule(props)
         herg_rule = predict_herg_rule(props)
 
-        # ML predictions
-        herg_ml = self._herg_model.predict(fp)
-        ames = self._ames_model.predict(fp)
-        hepatotox = self._hepatotox_model.predict(fp)
-        caco2 = self._caco2_model.predict(fp)
-        bioavail = self._bioavail_model.predict(fp)
-        cyp = {iso: self._cyp_models[iso].predict(fp) for iso in self.CYP_ISOFORMS}
+        # ML predictions — None where the endpoint has never been fitted
+        herg_ml = self._predict_or_none(self._herg_model, fp)
+        ames = self._predict_or_none(self._ames_model, fp)
+        hepatotox = self._predict_or_none(self._hepatotox_model, fp)
+        caco2 = self._predict_or_none(self._caco2_model, fp)
+        bioavail = self._predict_or_none(self._bioavail_model, fp)
+        cyp = {iso: self._predict_or_none(self._cyp_models[iso], fp) for iso in self.CYP_ISOFORMS}
 
-        # Blend rule-based + ML for hERG (equal weight)
-        herg_final = 0.5 * herg_rule + 0.5 * herg_ml
+        # hERG: rule-based estimate, blended 50/50 with the ML model if fitted
+        herg_final = herg_rule if herg_ml is None else 0.5 * herg_rule + 0.5 * herg_ml
 
         result = ADMETResult(
             smiles=smiles,
@@ -408,18 +411,9 @@ class ADMETPredictor:
             lipinski_pass=rules["ro5_pass"],
             veber_pass=rules["veber_pass"],
         )
-        result.unfitted_endpoints = [
-            name
-            for name, model in {
-                "ames": self._ames_model,
-                "hepatotox": self._hepatotox_model,
-                "caco2": self._caco2_model,
-                "bioavail": self._bioavail_model,
-                **self._cyp_models,
-                **({"herg": self._herg_model} if not self._herg_model.is_real else {}),
-            }.items()
-            if not model.is_real
-        ]
+        result.unavailable_endpoints = sorted(
+            name for name, model in self._ml_models().items() if not model.is_fitted
+        )
         result.admet_score = admet_score(result)
         return result
 
@@ -435,14 +429,7 @@ class ADMETPredictor:
                    or a CYP isoform name
         """
         X = np.stack([_morgan_fp(s, n_bits=self.FP_BITS) for s in smiles_list])
-        model_map: dict[str, _EndpointModel] = {
-            "herg": self._herg_model,
-            "ames": self._ames_model,
-            "hepatotox": self._hepatotox_model,
-            "caco2": self._caco2_model,
-            "bioavail": self._bioavail_model,
-            **self._cyp_models,
-        }
+        model_map = self._ml_models()
         if endpoint not in model_map:
             raise ValueError(f"Unknown endpoint: {endpoint}. Choose from {list(model_map)}")
         model_map[endpoint].fit(X, y)
@@ -455,7 +442,11 @@ class ADMETPredictor:
 
 
 class ADMETFilter:
-    """Apply hard-threshold ADMET filters to a list of compounds."""
+    """Apply hard-threshold ADMET filters to a list of compounds.
+
+    A threshold on an unavailable endpoint (``None``) cannot be evaluated, so
+    it is skipped and logged: passing this filter is not a toxicity clearance.
+    """
 
     def __init__(
         self,
@@ -477,36 +468,32 @@ class ADMETFilter:
         passed = []
         results = []
         reasons = []
+        skipped: set[str] = set()
         t = self.thresholds
 
         for smi in smiles_list:
             res = self.predictor.predict(smi)
             results.append(res)
+            skipped.update(res.unavailable_endpoints)
 
             fail_reasons = []
             if res.herg_inhibition > t.max_herg:
                 fail_reasons.append(f"hERG>{t.max_herg:.2f}")
-            if res.ames_mutagenicity > t.max_ames:
+            if res.ames_mutagenicity is not None and res.ames_mutagenicity > t.max_ames:
                 fail_reasons.append(f"Ames>{t.max_ames:.2f}")
-            if res.hepatotoxicity > t.max_hepatotox:
+            if res.hepatotoxicity is not None and res.hepatotoxicity > t.max_hepatotox:
                 fail_reasons.append(f"hepatotox>{t.max_hepatotox:.2f}")
             if res.solubility_log_s < t.min_solubility_log_s:
                 fail_reasons.append(f"logS<{t.min_solubility_log_s}")
-            if res.oral_bioavailability < t.min_oral_bioavailability:
+            if (
+                res.oral_bioavailability is not None
+                and res.oral_bioavailability < t.min_oral_bioavailability
+            ):
                 fail_reasons.append(f"bioavail<{t.min_oral_bioavailability:.2f}")
             if t.require_lipinski and not res.lipinski_pass:
                 fail_reasons.append("Lipinski_fail")
 
-            n_cyp = sum(
-                v > 0.5
-                for v in [
-                    res.cyp1a2_inhibition,
-                    res.cyp2c9_inhibition,
-                    res.cyp2c19_inhibition,
-                    res.cyp2d6_inhibition,
-                    res.cyp3a4_inhibition,
-                ]
-            )
+            n_cyp = sum(v > 0.5 for v in res.cyp_inhibition().values())
             if n_cyp > t.max_cyp_inhibitions:
                 fail_reasons.append(f"CYP_inhibitions={n_cyp}")
 
@@ -514,6 +501,14 @@ class ADMETFilter:
             reasons.append(reason)
             if not fail_reasons:
                 passed.append(smi)
+
+        if skipped:
+            logger.warning(
+                "ADMET filter skipped thresholds on endpoints without a "
+                "trained model: %s. Passing this filter is not a safety check "
+                "for them.",
+                ", ".join(sorted(skipped)),
+            )
 
         return passed, results, reasons
 
@@ -536,18 +531,26 @@ _SCORE_WEIGHTS = {
 def admet_score(result: ADMETResult) -> float:
     """Composite ADMET score in [0, 1] (higher = better drug candidate).
 
-    Weights reflect relative importance for oral TB drugs.
+    Weights reflect relative importance for oral TB drugs. Endpoints without
+    a prediction are left out and the remaining weights are renormalised, so
+    the score only ever mixes values that exist. With the endpoints that ship
+    unfitted, that means QED, ESOL solubility, the BBB rule and the hERG rule.
     """
     sol_norm = float(np.clip((result.solubility_log_s + 7) / 5, 0, 1))
-    score = (
-        _SCORE_WEIGHTS["qed"] * result.qed
-        + _SCORE_WEIGHTS["solubility"] * sol_norm
-        + _SCORE_WEIGHTS["bbb"] * result.bbb_penetration
-        + _SCORE_WEIGHTS["bioavail"] * result.oral_bioavailability
-        + _SCORE_WEIGHTS["herg_safe"] * (1 - result.herg_inhibition)
-        + _SCORE_WEIGHTS["ames_safe"] * (1 - result.ames_mutagenicity)
-        + _SCORE_WEIGHTS["hepatotox_safe"] * (1 - result.hepatotoxicity)
-    )
+    components: list[tuple[str, float | None]] = [
+        ("qed", result.qed),
+        ("solubility", sol_norm),
+        ("bbb", result.bbb_penetration),
+        ("bioavail", result.oral_bioavailability),
+        ("herg_safe", 1 - result.herg_inhibition),
+        ("ames_safe", None if result.ames_mutagenicity is None else 1 - result.ames_mutagenicity),
+        ("hepatotox_safe", None if result.hepatotoxicity is None else 1 - result.hepatotoxicity),
+    ]
+    available = [(_SCORE_WEIGHTS[name], value) for name, value in components if value is not None]
+    total_weight = sum(weight for weight, _ in available)
+    if total_weight == 0:
+        return 0.0
+    score = sum(weight * value for weight, value in available) / total_weight
     return float(np.clip(score, 0.0, 1.0))
 
 

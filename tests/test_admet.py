@@ -72,6 +72,28 @@ class TestAdmetScore:
         s = admet_score(r)
         assert 0.0 <= s <= 1.0
 
+    def test_unavailable_endpoints_are_left_out(self) -> None:
+        """A missing endpoint must not count as a perfect or a zero score."""
+        available_only = ADMETResult(
+            smiles=ASPIRIN,
+            qed=0.8,
+            bbb_penetration=0.8,
+            solubility_log_s=-2.0,
+            herg_inhibition=0.2,
+        )
+        with_bad_ml = ADMETResult(
+            smiles=ASPIRIN,
+            qed=0.8,
+            bbb_penetration=0.8,
+            solubility_log_s=-2.0,
+            herg_inhibition=0.2,
+            ames_mutagenicity=1.0,
+            hepatotoxicity=1.0,
+            oral_bioavailability=0.0,
+        )
+
+        assert admet_score(available_only) > admet_score(with_bad_ml)
+
     def test_better_compound_higher_score(self) -> None:
         r_good = ADMETResult(
             smiles=ASPIRIN,
@@ -119,21 +141,62 @@ class TestADMETPredictor:
         assert isinstance(r, ADMETResult)
         assert r.smiles == INVALID
 
-    def test_all_probabilities_in_range(self, predictor: ADMETPredictor) -> None:
+    def test_available_probabilities_in_range(self, predictor: ADMETPredictor) -> None:
         r = predictor.predict(ASPIRIN)
-        for field in [
+        for value in [
             r.herg_inhibition,
             r.ames_mutagenicity,
             r.hepatotoxicity,
             r.caco2_permeability,
             r.oral_bioavailability,
-            r.cyp1a2_inhibition,
-            r.cyp2c9_inhibition,
-            r.cyp2c19_inhibition,
-            r.cyp2d6_inhibition,
-            r.cyp3a4_inhibition,
+            *r.cyp_inhibition().values(),
         ]:
-            assert 0.0 <= field <= 1.0, f"Out of range: {field}"
+            if value is not None:
+                assert 0.0 <= value <= 1.0, f"Out of range: {value}"
+
+    def test_unfitted_endpoints_are_none(self, predictor: ADMETPredictor) -> None:
+        """Endpoints with no trained model report nothing instead of noise."""
+        r = predictor.predict(ASPIRIN)
+
+        assert r.ames_mutagenicity is None
+        assert r.hepatotoxicity is None
+        assert r.caco2_permeability is None
+        assert r.oral_bioavailability is None
+        assert r.cyp_inhibition() == {}
+        assert set(r.unavailable_endpoints) == {
+            "ames",
+            "bioavail",
+            "caco2",
+            "cyp1a2",
+            "cyp2c19",
+            "cyp2c9",
+            "cyp2d6",
+            "cyp3a4",
+            "hepatotox",
+            "herg",
+        }
+
+    def test_herg_is_rule_based_without_a_model(self, predictor: ADMETPredictor) -> None:
+        """hERG still has a value: the physicochemical rule, not an ML guess."""
+        from src.admet.predictor import _rdkit_props, predict_herg_rule
+
+        r = predictor.predict(ASPIRIN)
+        props = _rdkit_props(ASPIRIN)
+        assert props is not None
+        assert r.herg_inhibition == pytest.approx(predict_herg_rule(props))
+
+    def test_fitted_endpoint_becomes_available(self, predictor: ADMETPredictor) -> None:
+        """After fit_endpoint() the endpoint returns a number again."""
+        import numpy as np
+
+        smiles = [ASPIRIN, CAFFEINE, "CCO", "c1ccccc1"]
+        predictor.fit_endpoint("ames", smiles, np.array([0, 1, 0, 1]))
+
+        r = predictor.predict(ASPIRIN)
+
+        assert r.ames_mutagenicity is not None
+        assert 0.0 <= r.ames_mutagenicity <= 1.0
+        assert "ames" not in r.unavailable_endpoints
 
     def test_admet_score_in_range(self, predictor: ADMETPredictor) -> None:
         r = predictor.predict(CAFFEINE)

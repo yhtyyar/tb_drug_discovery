@@ -1,27 +1,21 @@
-"""AlphaFold Server API client.
+"""Local ColabFold client for protein structure prediction.
 
-⚠️ NOT FUNCTIONAL as a remote client: Google's AlphaFold Server
-(alphafoldserver.com) is a web-only UI with no public job-submission API,
-and its ToS forbids automated/commercial use. ``AlphaFoldClient`` (the
-default) will raise ``RuntimeError`` after exhausting retries against
-``AlphaFoldConfig.server_url`` — this is intentional, honest failure
-rather than a mock.
+``LocalAlphaFoldClient`` shells out to a locally installed ``colabfold_batch``
+binary. That install is manual (``pip install colabfold`` + model weights, GPU
+strongly recommended) and is deliberately not listed in ``requirements.txt`` or
+bundled in the Dockerfiles — without it, ``predict_structure()`` raises
+``RuntimeError`` instead of returning a fabricated structure.
 
-``LocalAlphaFoldClient`` is a real alternative but requires a separate,
-manual install of ColabFold (``pip install colabfold`` + model weights +
-GPU) that this repo does not bundle or list in requirements.txt.
+There is no remote client: Google's AlphaFold Server (alphafoldserver.com) is a
+web-only UI with no public job-submission API, and its ToS forbids automated
+use.
 
-The structural-analysis code downstream of a PDB string (complex_prediction.py,
-structure_analysis.py) is genuine and tested — it simply has no working
-upstream source of real structures in this repo today.
-
-Supports:
-- AlphaFold Server (web API) — currently broken, see above
-- Local ColabFold installation — real, but requires manual setup
-- Structure caching
+The structural-analysis code downstream of a PDB string
+(``complex_prediction.py``, ``structure_analysis.py``) is independent of how the
+PDB was produced and works on any structure, including docking output.
 
 Example:
-    >>> client = AlphaFoldClient()
+    >>> client = LocalAlphaFoldClient()
     >>> result = client.predict_structure(sequence="MKFLILLFNILC...")
     >>> result.save_pdb("output.pdb")
 """
@@ -29,48 +23,33 @@ Example:
 import hashlib
 import json
 import os
-import time
+import subprocess
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import requests
 from loguru import logger
-
-try:
-    import Bio.PDB  # noqa: F401
-
-    HAS_BIOPYTHON = True
-except ImportError:
-    HAS_BIOPYTHON = False
-    logger.warning("BioPython not installed. Some features will be limited.")
 
 
 @dataclass
 class AlphaFoldConfig:
-    """Configuration for AlphaFold client.
+    """Configuration for the local ColabFold client.
 
     Args:
-        server_url: AlphaFold Server URL.
-        api_key: Optional API key for authentication.
         cache_dir: Directory for caching results.
-        timeout: Request timeout in seconds.
-        max_retries: Maximum number of retry attempts.
+        timeout: Timeout in seconds for one ``colabfold_batch`` run.
         use_cache: Whether to use cached results.
     """
 
-    server_url: str = "https://alphafoldserver.com/api"
-    api_key: str | None = None
     cache_dir: str = "data/alphafold_cache"
-    timeout: int = 300
-    max_retries: int = 3
+    timeout: int = 3600
     use_cache: bool = True
-    poll_interval: int = 30  # seconds between status checks
 
 
 @dataclass
 class PredictionResult:
-    """Result from AlphaFold structure prediction.
+    """Result from an AlphaFold structure prediction.
 
     Args:
         job_id: Unique job identifier.
@@ -122,76 +101,95 @@ class PredictionResult:
         return cls(**data)
 
 
-class AlphaFoldClient:
-    """Client for AlphaFold structure prediction.
+class LocalAlphaFoldClient:
+    """Client for a local AlphaFold/ColabFold installation.
 
-    Provides interface to AlphaFold Server for predicting protein
-    structures and protein-ligand complexes.
+    Runs predictions on local CPU/GPU infrastructure through the
+    ``colabfold_batch`` command line tool.
 
     Args:
+        colabfold_path: Path to the ``colabfold_batch`` binary. Defaults to
+            looking it up on ``PATH``.
         config: AlphaFoldConfig instance.
 
     Example:
-        >>> client = AlphaFoldClient()
-        >>> # Single protein
+        >>> client = LocalAlphaFoldClient()
         >>> result = client.predict_structure("MKFLILLFNILC...")
-        >>> # Protein-ligand complex
-        >>> result = client.predict_complex("MKFLILLFNILC...", "CCO")
     """
 
-    def __init__(self, config: AlphaFoldConfig | None = None):
+    def __init__(
+        self,
+        colabfold_path: str | None = None,
+        config: AlphaFoldConfig | None = None,
+    ):
         self.config = config or AlphaFoldConfig()
+        self.colabfold_path = colabfold_path or "colabfold_batch"
 
         # Setup cache directory
         self.cache_dir = Path(self.config.cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
 
-        # Session for HTTP requests
-        self.session = requests.Session()
-        if self.config.api_key:
-            self.session.headers["Authorization"] = f"Bearer {self.config.api_key}"
+        # Check if ColabFold is available
+        self.colabfold_available = self._check_colabfold()
+        if not self.colabfold_available:
+            logger.warning(
+                "ColabFold binary '{}' not found — predict_structure() will "
+                "raise. Install it manually (`pip install colabfold` + model "
+                "weights) to run predictions.",
+                self.colabfold_path,
+            )
 
-        logger.warning(
-            "AlphaFoldClient targets '{}' — Google's AlphaFold Server has no "
-            "public job-submission API, so predict_structure()/predict_complex() "
-            "will fail after retries. Use LocalAlphaFoldClient with a manually "
-            "installed ColabFold for real predictions.",
-            self.config.server_url,
-        )
-        logger.info(f"AlphaFoldClient initialized. Cache: {self.cache_dir}")
+        logger.info(f"LocalAlphaFoldClient initialized. Cache: {self.cache_dir}")
+
+    def _check_colabfold(self) -> bool:
+        """Check if the ColabFold binary is callable."""
+        try:
+            result = subprocess.run(
+                [self.colabfold_path, "--help"],
+                capture_output=True,
+                timeout=10,
+            )
+            return result.returncode == 0
+        except Exception:
+            return False
 
     def predict_structure(
         self,
         sequence: str,
         name: str = "protein",
-        use_templates: bool = True,
+        num_models: int = 1,
     ) -> PredictionResult:
-        """Predict protein structure from sequence.
+        """Predict protein structure from sequence using local ColabFold.
 
         Args:
             sequence: Amino acid sequence (single letter code).
             name: Name for the prediction job.
-            use_templates: Use template-based modeling.
+            num_models: Number of models to run.
 
         Returns:
             PredictionResult with predicted structure.
+
+        Raises:
+            RuntimeError: If ColabFold is not installed or the run fails.
         """
+        if not self.colabfold_available:
+            raise RuntimeError(
+                f"ColabFold binary '{self.colabfold_path}' not found. Install "
+                "ColabFold (`pip install colabfold` + model weights) or pass "
+                "colabfold_path=... — this repo has no remote prediction path."
+            )
+
+        sequence = self._clean_sequence(sequence)
+
         # Check cache
-        cache_key = self._get_cache_key(sequence, "structure")
+        cache_key = self._get_cache_key(sequence, "local_structure")
         if self.config.use_cache:
             cached = self._load_from_cache(cache_key)
             if cached is not None:
                 logger.info(f"Loaded structure from cache: {cache_key}")
                 return cached
 
-        # Validate sequence
-        sequence = self._clean_sequence(sequence)
-
-        # Submit job
-        job_id = self._submit_structure_job(sequence, name, use_templates)
-
-        # Wait for completion
-        result = self._wait_for_result(job_id)
+        result = self._run_colabfold(sequence, name, num_models)
 
         # Cache result
         if self.config.use_cache:
@@ -199,221 +197,66 @@ class AlphaFoldClient:
 
         return result
 
-    def predict_complex(
-        self,
-        protein_sequence: str,
-        ligand_smiles: str,
-        name: str = "complex",
-    ) -> PredictionResult:
-        """Predict protein-ligand complex structure.
-
-        Args:
-            protein_sequence: Protein amino acid sequence.
-            ligand_smiles: Ligand SMILES string.
-            name: Name for the prediction job.
-
-        Returns:
-            PredictionResult with predicted complex structure.
-        """
-        # Check cache
-        cache_key = self._get_cache_key(f"{protein_sequence}_{ligand_smiles}", "complex")
-        if self.config.use_cache:
-            cached = self._load_from_cache(cache_key)
-            if cached is not None:
-                logger.info(f"Loaded complex from cache: {cache_key}")
-                return cached
-
-        # Clean inputs
-        protein_sequence = self._clean_sequence(protein_sequence)
-
-        # Submit job
-        job_id = self._submit_complex_job(protein_sequence, ligand_smiles, name)
-
-        # Wait for completion
-        result = self._wait_for_result(job_id)
-
-        # Cache result
-        if self.config.use_cache:
-            self._save_to_cache(cache_key, result)
-
-        return result
-
-    def predict_multimer(
-        self,
-        sequences: list[str],
-        chains: list[str] | None = None,
-        name: str = "multimer",
-    ) -> PredictionResult:
-        """Predict multi-chain protein complex.
-
-        Args:
-            sequences: List of protein sequences.
-            chains: Optional chain identifiers.
-            name: Name for the prediction job.
-
-        Returns:
-            PredictionResult with predicted multimer structure.
-        """
-        if chains is None:
-            chains = [chr(65 + i) for i in range(len(sequences))]  # A, B, C, ...
-
-        # Check cache
-        cache_key = self._get_cache_key("_".join(sequences), "multimer")
-        if self.config.use_cache:
-            cached = self._load_from_cache(cache_key)
-            if cached is not None:
-                return cached
-
-        # Clean sequences
-        sequences = [self._clean_sequence(seq) for seq in sequences]
-
-        # Submit job
-        job_id = self._submit_multimer_job(sequences, chains, name)
-
-        # Wait for completion
-        result = self._wait_for_result(job_id)
-
-        # Cache result
-        if self.config.use_cache:
-            self._save_to_cache(cache_key, result)
-
-        return result
-
-    def _submit_structure_job(
+    def _run_colabfold(
         self,
         sequence: str,
         name: str,
-        use_templates: bool,
-    ) -> str:
-        """Submit structure prediction job."""
-        payload = {
-            "name": name,
-            "sequences": [{"proteinChain": {"sequence": sequence, "count": 1}}],
-            "modelSeeds": [1],
-        }
+        num_models: int,
+    ) -> PredictionResult:
+        """Run ColabFold prediction locally."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Write FASTA file
+            fasta_path = os.path.join(tmpdir, "input.fasta")
+            with open(fasta_path, "w") as f:
+                f.write(f">{name}\n{sequence}\n")
 
-        return self._submit_job(payload)
+            # Run ColabFold
+            output_dir = os.path.join(tmpdir, "output")
+            os.makedirs(output_dir)
 
-    def _submit_complex_job(
-        self,
-        protein_sequence: str,
-        ligand_smiles: str,
-        name: str,
-    ) -> str:
-        """Submit protein-ligand complex prediction job."""
-        payload = {
-            "name": name,
-            "sequences": [
-                {"proteinChain": {"sequence": protein_sequence, "count": 1}},
-                {"ligand": {"smiles": ligand_smiles, "count": 1}},
-            ],
-            "modelSeeds": [1],
-        }
+            cmd = [
+                self.colabfold_path,
+                fasta_path,
+                output_dir,
+                "--num-models",
+                str(num_models),
+                "--amber",
+            ]
 
-        return self._submit_job(payload)
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=self.config.timeout,
+            )
 
-    def _submit_multimer_job(
-        self,
-        sequences: list[str],
-        chains: list[str],
-        name: str,
-    ) -> str:
-        """Submit multimer prediction job."""
-        payload = {
-            "name": name,
-            "sequences": [{"proteinChain": {"sequence": seq, "count": 1}} for seq in sequences],
-            "modelSeeds": [1],
-        }
+            if result.returncode != 0:
+                raise RuntimeError(f"ColabFold failed: {result.stderr}")
 
-        return self._submit_job(payload)
+            # Find output PDB
+            pdb_files = list(Path(output_dir).glob("*.pdb"))
+            if not pdb_files:
+                raise RuntimeError("No PDB output found")
 
-    def _submit_job(self, payload: dict[str, Any]) -> str:
-        """Submit job to AlphaFold Server."""
-        url = f"{self.config.server_url}/jobs"
+            pdb_path = pdb_files[0]
+            with open(pdb_path) as f:
+                pdb_string = f.read()
 
-        for attempt in range(self.config.max_retries):
-            try:
-                response = self.session.post(
-                    url,
-                    json=payload,
-                    timeout=self.config.timeout,
-                )
-                response.raise_for_status()
+            # Parse scores from JSON
+            scores_path = Path(output_dir) / f"{name}_scores.json"
+            plddt_scores = []
+            if scores_path.exists():
+                with open(scores_path) as f:
+                    scores = json.load(f)
+                    plddt_scores = scores.get("plddt", [])
 
-                result = response.json()
-                job_id = result.get("jobId", result.get("id"))
-
-                logger.info(f"Submitted job: {job_id}")
-                return job_id
-
-            except requests.exceptions.RequestException as e:
-                logger.warning(f"Attempt {attempt + 1} failed: {e}")
-                if attempt < self.config.max_retries - 1:
-                    time.sleep(5 * (attempt + 1))
-                else:
-                    raise RuntimeError(
-                        f"Failed to submit job after {self.config.max_retries} attempts"
-                    ) from e
-
-        raise RuntimeError("Failed to submit job")
-
-    def _wait_for_result(self, job_id: str) -> PredictionResult:
-        """Wait for job completion and retrieve result."""
-        url = f"{self.config.server_url}/jobs/{job_id}"
-
-        while True:
-            try:
-                response = self.session.get(url, timeout=self.config.timeout)
-                response.raise_for_status()
-
-                result = response.json()
-                status = result.get("state", result.get("status", "UNKNOWN"))
-
-                if status == "SUCCEEDED":
-                    return self._parse_result(job_id, result)
-                elif status in ["FAILED", "CANCELLED"]:
-                    raise RuntimeError(f"Job {job_id} failed with status: {status}")
-                else:
-                    logger.debug(f"Job {job_id} status: {status}")
-                    time.sleep(self.config.poll_interval)
-
-            except requests.exceptions.RequestException as e:
-                logger.warning(f"Error checking job status: {e}")
-                time.sleep(self.config.poll_interval)
-
-    def _parse_result(self, job_id: str, result: dict[str, Any]) -> PredictionResult:
-        """Parse prediction result from API response."""
-        # Extract PDB string
-        pdb_url = result.get("pdbUrl", result.get("structureUrl"))
-        if pdb_url:
-            pdb_response = self.session.get(pdb_url)
-            pdb_string = pdb_response.text
-        else:
-            pdb_string = result.get("pdbString", "")
-
-        # Extract confidence scores
-        plddt_scores = result.get("plddtScores", [])
-        pae_matrix = result.get("paeMatrix")
-
-        # Extract sequence
-        sequences = result.get("sequences", [])
-        sequence = ""
-        if sequences:
-            first_seq = sequences[0]
-            if isinstance(first_seq, dict):
-                protein_chain = first_seq.get("proteinChain", {})
-                sequence = protein_chain.get("sequence", "")
-            else:
-                sequence = first_seq
-
-        return PredictionResult(
-            job_id=job_id,
-            sequence=sequence,
-            pdb_string=pdb_string,
-            plddt_scores=plddt_scores,
-            pae_matrix=pae_matrix,
-            metadata=result,
-        )
+            return PredictionResult(
+                job_id=f"local_{name}",
+                sequence=sequence,
+                pdb_string=pdb_string,
+                plddt_scores=plddt_scores,
+                metadata={"local": True},
+            )
 
     def _clean_sequence(self, sequence: str) -> str:
         """Clean and validate protein sequence."""
@@ -472,135 +315,3 @@ class AlphaFoldClient:
     def get_cached_results(self) -> list[str]:
         """List all cached result keys."""
         return [p.stem for p in self.cache_dir.glob("*.json")]
-
-
-class LocalAlphaFoldClient(AlphaFoldClient):
-    """Client for local AlphaFold/ColabFold installation.
-
-    For running predictions on local GPU infrastructure.
-
-    Args:
-        colabfold_path: Path to ColabFold installation.
-        config: AlphaFoldConfig instance.
-    """
-
-    def __init__(
-        self,
-        colabfold_path: str | None = None,
-        config: AlphaFoldConfig | None = None,
-    ):
-        super().__init__(config)
-        self.colabfold_path = colabfold_path
-
-        # Check if ColabFold is available
-        self.colabfold_available = self._check_colabfold()
-
-    def _check_colabfold(self) -> bool:
-        """Check if ColabFold is available."""
-        try:
-            import subprocess
-
-            result = subprocess.run(
-                ["colabfold_batch", "--help"],
-                capture_output=True,
-                timeout=10,
-            )
-            return result.returncode == 0
-        except Exception:
-            return False
-
-    def predict_structure(
-        self,
-        sequence: str,
-        name: str = "protein",
-        use_templates: bool = True,
-        num_models: int = 1,
-    ) -> PredictionResult:
-        """Predict structure using local ColabFold."""
-        if not self.colabfold_available:
-            logger.warning(
-                "ColabFold binary not found (install with `pip install colabfold` "
-                "+ model weights). Falling back to AlphaFoldClient's server API, "
-                "which will also fail — see module docstring."
-            )
-            return super().predict_structure(sequence, name, use_templates)
-
-        # Check cache
-        cache_key = self._get_cache_key(sequence, "local_structure")
-        if self.config.use_cache:
-            cached = self._load_from_cache(cache_key)
-            if cached is not None:
-                return cached
-
-        # Run ColabFold locally
-        result = self._run_colabfold(sequence, name, num_models)
-
-        # Cache result
-        if self.config.use_cache:
-            self._save_to_cache(cache_key, result)
-
-        return result
-
-    def _run_colabfold(
-        self,
-        sequence: str,
-        name: str,
-        num_models: int,
-    ) -> PredictionResult:
-        """Run ColabFold prediction locally."""
-        import subprocess
-        import tempfile
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            # Write FASTA file
-            fasta_path = os.path.join(tmpdir, "input.fasta")
-            with open(fasta_path, "w") as f:
-                f.write(f">{name}\n{sequence}\n")
-
-            # Run ColabFold
-            output_dir = os.path.join(tmpdir, "output")
-            os.makedirs(output_dir)
-
-            cmd = [
-                "colabfold_batch",
-                fasta_path,
-                output_dir,
-                "--num-models",
-                str(num_models),
-                "--amber",
-            ]
-
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=3600,  # 1 hour timeout
-            )
-
-            if result.returncode != 0:
-                raise RuntimeError(f"ColabFold failed: {result.stderr}")
-
-            # Find output PDB
-            pdb_files = list(Path(output_dir).glob("*.pdb"))
-            if not pdb_files:
-                raise RuntimeError("No PDB output found")
-
-            pdb_path = pdb_files[0]
-            with open(pdb_path) as f:
-                pdb_string = f.read()
-
-            # Parse scores from JSON
-            scores_path = Path(output_dir) / f"{name}_scores.json"
-            plddt_scores = []
-            if scores_path.exists():
-                with open(scores_path) as f:
-                    scores = json.load(f)
-                    plddt_scores = scores.get("plddt", [])
-
-            return PredictionResult(
-                job_id=f"local_{name}",
-                sequence=sequence,
-                pdb_string=pdb_string,
-                plddt_scores=plddt_scores,
-                metadata={"local": True},
-            )

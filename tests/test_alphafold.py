@@ -1,7 +1,8 @@
 """Tests for AlphaFold integration module.
 
 Tests cover:
-- AlphaFoldClient
+- LocalAlphaFoldClient (cache + sequence handling; the ColabFold run itself
+  needs a manual install and is not exercised here)
 - StructureAnalyzer
 - ComplexPredictor
 - Binding site detection
@@ -12,8 +13,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 from src.alphafold.client import (
-    AlphaFoldClient,
     AlphaFoldConfig,
+    LocalAlphaFoldClient,
     PredictionResult,
 )
 from src.alphafold.complex_prediction import (
@@ -52,20 +53,17 @@ class TestAlphaFoldConfig:
         """Test default configuration values."""
         config = AlphaFoldConfig()
 
-        assert config.server_url == "https://alphafoldserver.com/api"
         assert config.cache_dir == "data/alphafold_cache"
-        assert config.timeout == 300
+        assert config.timeout == 3600
         assert config.use_cache is True
 
     def test_custom_config(self):
         """Test custom configuration."""
         config = AlphaFoldConfig(
-            server_url="http://localhost:8000",
             cache_dir="/tmp/af_cache",
             timeout=600,
         )
 
-        assert config.server_url == "http://localhost:8000"
         assert config.cache_dir == "/tmp/af_cache"
         assert config.timeout == 600
 
@@ -158,20 +156,20 @@ class TestPredictionResult:
         assert "ATOM" in content
 
 
-class TestAlphaFoldClient:
-    """Tests for AlphaFoldClient."""
+class TestLocalAlphaFoldClient:
+    """Tests for LocalAlphaFoldClient."""
 
     def test_init(self, tmp_path):
         """Test client initialization."""
         config = AlphaFoldConfig(cache_dir=str(tmp_path / "cache"))
-        client = AlphaFoldClient(config)
+        client = LocalAlphaFoldClient(config=config)
 
         assert client.cache_dir.exists()
 
     def test_clean_sequence(self, tmp_path):
         """Test sequence cleaning."""
         config = AlphaFoldConfig(cache_dir=str(tmp_path / "cache"))
-        client = AlphaFoldClient(config)
+        client = LocalAlphaFoldClient(config=config)
 
         # Test whitespace removal
         cleaned = client._clean_sequence("A G L V")
@@ -188,7 +186,7 @@ class TestAlphaFoldClient:
     def test_cache_key(self, tmp_path):
         """Test cache key generation."""
         config = AlphaFoldConfig(cache_dir=str(tmp_path / "cache"))
-        client = AlphaFoldClient(config)
+        client = LocalAlphaFoldClient(config=config)
 
         key1 = client._get_cache_key("AGLV", "structure")
         key2 = client._get_cache_key("AGLV", "structure")
@@ -200,7 +198,7 @@ class TestAlphaFoldClient:
     def test_cache_save_load(self, tmp_path):
         """Test cache save and load."""
         config = AlphaFoldConfig(cache_dir=str(tmp_path / "cache"))
-        client = AlphaFoldClient(config)
+        client = LocalAlphaFoldClient(config=config)
 
         result = PredictionResult(
             job_id="test",
@@ -220,7 +218,7 @@ class TestAlphaFoldClient:
     def test_get_cached_results(self, tmp_path):
         """Test listing cached results."""
         config = AlphaFoldConfig(cache_dir=str(tmp_path / "cache"))
-        client = AlphaFoldClient(config)
+        client = LocalAlphaFoldClient(config=config)
 
         # Add some cache entries
         result = PredictionResult(job_id="test", sequence="A", pdb_string="")
@@ -232,6 +230,18 @@ class TestAlphaFoldClient:
         assert len(cached) == 2
         assert "key1" in cached
         assert "key2" in cached
+
+    def test_predict_raises_without_colabfold(self, tmp_path):
+        """Without a ColabFold binary the client refuses instead of faking."""
+        config = AlphaFoldConfig(cache_dir=str(tmp_path / "cache"))
+        client = LocalAlphaFoldClient(
+            colabfold_path=str(tmp_path / "no_such_colabfold"),
+            config=config,
+        )
+
+        assert client.colabfold_available is False
+        with pytest.raises(RuntimeError, match="ColabFold"):
+            client.predict_structure("AGLV")
 
 
 class TestBindingSite:
@@ -407,31 +417,24 @@ class TestComplexAnalysis:
 class TestComplexPredictor:
     """Tests for ComplexPredictor."""
 
-    def test_init(self, tmp_path):
+    def test_init(self):
         """Test predictor initialization."""
-        config = AlphaFoldConfig(cache_dir=str(tmp_path / "cache"))
-        client = AlphaFoldClient(config)
-        predictor = ComplexPredictor(client)
+        predictor = ComplexPredictor()
 
-        assert predictor.client is not None
         assert "hydrogen_bond" in predictor.cutoffs
 
-    def test_parse_complex_atoms(self, tmp_path):
+    def test_parse_complex_atoms(self):
         """Test PDB atom parsing."""
-        config = AlphaFoldConfig(cache_dir=str(tmp_path / "cache"))
-        client = AlphaFoldClient(config)
-        predictor = ComplexPredictor(client)
+        predictor = ComplexPredictor()
 
         _ligand_atoms, protein_atoms = predictor._parse_complex_atoms(SAMPLE_PDB)
 
         # All atoms in sample are protein (standard residues)
         assert len(protein_atoms) > 0
 
-    def test_hbond_strength(self, tmp_path):
+    def test_hbond_strength(self):
         """Test H-bond strength estimation."""
-        config = AlphaFoldConfig(cache_dir=str(tmp_path / "cache"))
-        client = AlphaFoldClient(config)
-        predictor = ComplexPredictor(client)
+        predictor = ComplexPredictor()
 
         # Closer = stronger
         strong = predictor._hbond_strength(2.5)
