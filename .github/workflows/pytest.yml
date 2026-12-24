@@ -27,7 +27,7 @@ jobs:
           key: lint-${{ hashFiles('requirements-dev.txt') }}
 
       - name: Install lint tools
-        run: pip install ruff==0.17.8 mypy
+        run: pip install ruff==0.17.8 mypy==2.5.0
 
       - name: Ruff lint
         run: ruff check src/ scripts/ tests/ --output-format=github
@@ -35,10 +35,10 @@ jobs:
       - name: Ruff format check
         run: ruff format --check src/ scripts/ tests/
 
-      - name: Mypy (advisory)
+      - name: Mypy (scope and settings in pyproject.toml)
         run: |
-          pip install numpy pandas scikit-learn loguru pydantic joblib
-          mypy src/ --ignore-missing-imports --no-error-summary || true
+          pip install numpy pandas scipy scikit-learn loguru pydantic joblib fastapi
+          mypy
 
   # ──────────────────────────────────────────────────────────────────
   # Tests
@@ -75,22 +75,11 @@ jobs:
       - name: Unit + integration tests
         run: |
           pytest tests/ -v \
-            --cov=src --cov-report=xml --cov-report=term-missing \
-            -m "not slow"
+            --cov=src --cov-report=xml --cov-report=term-missing
 
       - name: Property-based tests (Hypothesis)
         run: |
-          pytest tests/test_property_based.py -v \
-            --hypothesis-seed=42 \
-            || echo "::warning::Property-based tests had failures"
-
-      - name: Upload coverage to Codecov
-        if: matrix.python-version == '3.11'
-        uses: codecov/codecov-action@v4
-        with:
-          files: ./coverage.xml
-          fail_ci_if_error: false
-          token: ${{ secrets.CODECOV_TOKEN }}
+          pytest tests/test_property_based.py -v --hypothesis-seed=42
 
       - name: Enforce coverage threshold (50%)
         if: matrix.python-version == '3.11'
@@ -109,9 +98,8 @@ jobs:
           python-version: "3.11"
       - name: Run bandit
         run: |
-          pip install bandit
+          pip install bandit==1.9.4
           bandit -r src/ \
             -x src/models/chemberta.py \
             --severity-level medium \
-            --confidence-level medium \
-            || echo "::warning::Bandit found potential issues"
+            --confidence-level medium

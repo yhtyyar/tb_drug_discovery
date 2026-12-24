@@ -12,8 +12,8 @@
 read the [caveats](#-results) before quoting these numbers). The GNN, generative and docking modules are
 implemented and unit-tested, but not trained or validated on real data.
 
-Built solo as a personal project, with AI assistance (Claude). The test suite (456 tests, CPU only) passes locally
-on Python 3.11. Module-by-module status is in
+Built solo as a personal project, with AI assistance (Claude). The test suite (463 passed, 5 skipped for missing Vina/OpenBabel, network or a trained VAE; CPU only) passes
+locally on Python 3.11, with 52 % line coverage. Module-by-module status is in
 [Status & Known Limitations](#-status--known-limitations); the pipeline design is in
 [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
 
@@ -162,6 +162,32 @@ Install CPU `torch` (`pip install "torch<2.10" --index-url https://download.pyto
 network are skipped with a reason. Line coverage is about 52 %: the core QSAR/data/evaluation code is well covered,
 the exploratory modules much less (`src/pipeline`, `src/utils` are at 0 %).
 
+## 🌐 API
+
+```bash
+uvicorn src.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Models are loaded from paths configured **on the server**, never from a request body (request models reject
+unknown fields, so a client-supplied `model_path` is a 422). Configuration via environment variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TB_QSAR_MODEL_PATH` | `models/qsar_model.pkl` | QSAR model used by `/predict/activity`, `/predict/batch`, `/model/info` |
+| `TB_MULTITASK_MODEL_PATH` | `models/multitask/multitask_qsar.joblib` | model used by `/predict/multitask` |
+| `TB_CORS_ORIGINS` | empty (no cross-origin access) | comma-separated list of allowed origins |
+
+Models are joblib/pickle files: only load files you trained yourself. The API has no authentication — do not
+expose it to untrusted networks as is.
+
+## ✅ CI
+
+`.github/workflows/pytest.yml` runs on push/PR to `main` and `dev` (no scheduled runs). Every step can fail the job:
+`ruff check`, `ruff format --check`, `mypy` (scope and settings in `pyproject.toml`: API, data, evaluation, models,
+GNN base model and ensemble; the exploratory modules are not type-checked yet), `pytest` on Python 3.10–3.12 with a
+50 % coverage floor, the Hypothesis property tests, and `bandit` (medium+ severity; the few accepted findings carry a
+`# nosec` with the reason next to it).
+
 ## 📚 Documentation
 
 - [docs/METHODOLOGY.md](docs/METHODOLOGY.md) — what the pipeline does and why
@@ -197,4 +223,4 @@ Not part of that dissertation's formal body of work.
 
 ---
 
-**Version:** 0.5.0 — see [Status & Known Limitations](#-status--known-limitations) for what's actually working.
+**Version:** 0.2.0 — see [Status & Known Limitations](#-status--known-limitations) for what's actually working.

@@ -511,7 +511,7 @@ class MoleculeGenerator:
 
     def load(self, path: str) -> None:
         """Load generator state."""
-        checkpoint = torch.load(path, map_location=self.device)
+        checkpoint = torch.load(path, map_location=self.device, weights_only=True)
         self.vae.load_state_dict(checkpoint["vae_state"])
         self.history = checkpoint.get("history", self.history)
         logger.info(f"Generator loaded: {path}")

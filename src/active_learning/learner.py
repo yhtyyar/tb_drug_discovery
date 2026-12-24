@@ -266,7 +266,8 @@ class ActiveLearner:
         import pickle
 
         with open(path, "rb") as f:
-            state = pickle.load(f)
+            # file written by save_state(); load only trusted state
+            state = pickle.load(f)  # nosec B301
 
         self.X_train = state["X_train"]
         self.y_train = state["y_train"]

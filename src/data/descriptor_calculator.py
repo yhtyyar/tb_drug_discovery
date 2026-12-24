@@ -4,7 +4,7 @@ This module calculates RDKit molecular descriptors for QSAR modeling,
 including Lipinski descriptors, topological features, and extended properties.
 """
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
@@ -154,7 +154,7 @@ class DescriptorCalculator:
             DataFrame with descriptors for each molecule.
             Rows with failed calculations are filled with NaN.
         """
-        results = []
+        results: list[dict[str, Any]] = []
         iterator = (
             tqdm(smiles_list, desc="Calculating descriptors") if show_progress else smiles_list
         )
@@ -162,11 +162,10 @@ class DescriptorCalculator:
         for smiles in iterator:
             desc = self.calculate(smiles)
             if desc is not None:
-                desc["smiles"] = smiles
-                results.append(desc)
+                results.append({**desc, "smiles": smiles})
             else:
                 # Create row with NaN for failed molecules
-                row = dict.fromkeys(self.descriptor_names, np.nan)
+                row: dict[str, Any] = dict.fromkeys(self.descriptor_names, np.nan)
                 row["smiles"] = smiles
                 results.append(row)
 
@@ -225,7 +224,7 @@ class DescriptorCalculator:
         if desc is None:
             return {"valid": False}
 
-        rules = {
+        rules: dict[str, Any] = {
             "MolWt_ok": desc["MolWt"] <= 500,
             "LogP_ok": desc["LogP"] <= 5,
             "HBD_ok": desc["HBD"] <= 5,

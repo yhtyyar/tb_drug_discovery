@@ -73,12 +73,31 @@ indent-style = "space"
 line-ending = "auto"
 
 # ---------------------------------------------------------------------------
-# Mypy — strict type checking
+# Mypy — checked in CI on the core modules listed in `files`. The exploratory
+# modules (gnn trainer/featurizer, generation, docking, alphafold, knowledge_graph,
+# admet, pipeline, ...) are not type-checked yet; extend `files` as they are cleaned up.
+# warn_return_any is off on purpose: scikit-learn/numpy calls return Any and would
+# bury real errors.
 # ---------------------------------------------------------------------------
 [tool.mypy]
 python_version = "3.10"
-# Strict mode flags (replaces ignore_missing_imports = true globally)
-warn_return_any = true
+files = [
+    "src/api",
+    "src/data",
+    "src/evaluation",
+    "src/models",
+    "src/gnn/models.py",
+    "src/gnn/ensemble.py",
+]
+follow_imports = "skip"
+exclude = [
+    "src/models/hyperopt\\.py",
+    "src/models/chemberta\\.py",
+    "src/data/protein_ligand\\.py",
+]
+mypy_path = "src"
+explicit_package_bases = true
+warn_return_any = false
 warn_unused_configs = true
 warn_redundant_casts = true
 warn_unused_ignores = true
@@ -92,13 +111,16 @@ module = [
     "torch_geometric.*",
     "torch_scatter.*",
     "sklearn.*",
-    "mlflow.*",
-    "optuna.*",
     "shap.*",
-    "chembl_webresource_client.*",
-    "transformers.*",
     "prometheus_client.*",
     "sascorer",
+    "pandas.*",
+    "scipy.*",
+    "joblib.*",
+    "xgboost.*",
+    "lightgbm.*",
+    "matplotlib.*",
+    "tqdm.*",
 ]
 ignore_missing_imports = true
 
@@ -111,9 +133,6 @@ python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
 addopts = "-v --tb=short -ra"
-markers = [
-    "slow: long-running tests (deselect with -m \"not slow\")",
-]
 filterwarnings = [
     "ignore::DeprecationWarning:pkg_resources",
     "ignore::FutureWarning:sklearn",

@@ -196,7 +196,7 @@ class ThompsonSampling(AcquisitionFunction):
         if not hasattr(estimator, "estimators_"):
             # Fallback: treat as single model
             mu, sigma = _ensemble_mean_std(model, X_pool)
-            return rng.normal(mu, sigma + 1e-9)
+            return np.asarray(rng.normal(mu, sigma + 1e-9))
 
         trees = estimator.estimators_
         # Sample one tree uniformly at random for each compound
@@ -399,18 +399,18 @@ class ActiveLearner:
         - The internal model is re-fitted.
         """
         query_indices = np.asarray(query_indices)
-        y_new = np.asarray(y_new)
+        y_arr = np.asarray(y_new)
 
-        if len(query_indices) != len(y_new):
+        if len(query_indices) != len(y_arr):
             raise ValueError(
                 f"query_indices length ({len(query_indices)}) must match "
-                f"y_new length ({len(y_new)})."
+                f"y_new length ({len(y_arr)})."
             )
 
         # Move compounds from pool to labelled set
         new_X = [self.X_pool[i] for i in query_indices]
         self.X_train.extend(new_X)
-        self.y_train.extend(y_new.tolist())
+        self.y_train.extend(y_arr.tolist())
 
         # Remove from pool (reverse order to preserve indices)
         for i in sorted(query_indices, reverse=True):

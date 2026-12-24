@@ -84,7 +84,7 @@ class BaseGNN(nn.Module):
             raise ValueError(f"Unknown pooling: {pooling}")
 
         # Output layers (to be set by subclass after GNN layers)
-        self.output_mlp = None
+        self.output_mlp: nn.Sequential | None = None
 
     def _build_output_layers(self, input_dim: int):
         """Build output MLP layers."""
@@ -118,6 +118,7 @@ class BaseGNN(nn.Module):
         x = self.pool(x, data.batch)
 
         # Output MLP
+        assert self.output_mlp is not None, "output layers not built"
         out = self.output_mlp(x)
 
         # Apply sigmoid for binary classification
@@ -481,6 +482,7 @@ class AttentiveFPModel(BaseGNN):
             h = self.gru(context, h)
 
         # Output MLP
+        assert self.output_mlp is not None, "output layers not built"
         out = self.output_mlp(h)
 
         if self.task == "classification" and self.output_dim == 1:

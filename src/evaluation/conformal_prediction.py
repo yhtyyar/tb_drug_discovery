@@ -182,7 +182,7 @@ class ClassificationConformalPredictor:
 
         # Include all classes with score <= q
         # score(c) = 1 - p(c)
-        scores = 1 - y_proba
+        scores: np.ndarray = 1 - y_proba
         return scores <= self.q_
 
     def coverage_empirical(

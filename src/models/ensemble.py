@@ -19,6 +19,7 @@ Example:
 
 import pickle
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -55,8 +56,8 @@ class BaseEnsemble(BaseEstimator):
         self.task = task
         self.random_seed = random_seed
         self.is_fitted = False
-        self.base_models = []
-        self.model_names = []
+        self.base_models: list[Any] = []
+        self.model_names: list[str] = []
 
     def _get_default_models(self) -> list[tuple[str, BaseEstimator]]:
         """Get default base models for ensemble."""
@@ -189,7 +190,8 @@ class BaseEnsemble(BaseEstimator):
     def load(cls, path: str) -> "BaseEnsemble":
         """Load ensemble from file."""
         with open(path, "rb") as f:
-            return pickle.load(f)
+            # file written by save(); load only trusted models
+            return pickle.load(f)  # nosec B301
 
 
 class VotingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
@@ -284,11 +286,11 @@ class VotingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
                 proba[:, 0] = 1 - pred
                 probas.append(proba)
 
-        probas = np.array(probas)
+        stacked = np.array(probas)
 
         if self.weights is not None:
-            return np.average(probas, axis=0, weights=self.weights)
-        return probas.mean(axis=0)
+            return np.average(stacked, axis=0, weights=self.weights)
+        return stacked.mean(axis=0)
 
     def get_model_scores(self, X: np.ndarray, y: np.ndarray) -> dict[str, float]:
         """Get individual model scores."""
@@ -364,7 +366,7 @@ class StackingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
             self.meta_model = clone(meta_model)
 
         # Fitted models for final predictions
-        self.fitted_base_models = []
+        self.fitted_base_models: list[Any] = []
 
         logger.info(f"StackingEnsemble initialized with {len(self.base_models)} base models")
 
@@ -529,7 +531,7 @@ class BlendingEnsemble(BaseEnsemble, ClassifierMixin, RegressorMixin):
         else:
             self.meta_model = clone(meta_model)
 
-        self.fitted_base_models = []
+        self.fitted_base_models: list[Any] = []
 
     def fit(self, X: np.ndarray, y: np.ndarray) -> "BlendingEnsemble":
         """Fit blending ensemble."""
@@ -653,7 +655,7 @@ def train_best_ensemble(
     Returns:
         Tuple of (best_ensemble, evaluation_metrics).
     """
-    results = {}
+    results: dict[str, dict[str, Any]] = {}
 
     for ensemble_type in ["voting", "stacking", "blending"]:
         logger.info(f"Training {ensemble_type} ensemble...")
@@ -675,4 +677,5 @@ def train_best_ensemble(
     best_type = max(results, key=lambda x: results[x]["metrics"][score_key])
 
     logger.info(f"Best ensemble: {best_type}")
-    return results[best_type]["ensemble"], results[best_type]["metrics"]
+    best = results[best_type]
+    return best["ensemble"], best["metrics"]

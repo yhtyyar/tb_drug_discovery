@@ -115,7 +115,9 @@ def scaffold_split(
     train_cutoff = frac_train * n
     val_cutoff = (frac_train + frac_val) * n
 
-    train_idx, val_idx, test_idx = [], [], []
+    train_idx: list[int] = []
+    val_idx: list[int] = []
+    test_idx: list[int] = []
 
     for group in scaffold_groups:
         if len(train_idx) + len(group) <= train_cutoff:

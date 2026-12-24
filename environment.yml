@@ -38,9 +38,7 @@ dependencies:
   # Development tools
   - pytest=7.4.0
   - pytest-cov=4.1.0
-  - black=23.12.0
-  - isort=5.13.0
-  - flake8=7.0.0
+  - ruff=0.17.8
   - mypy=1.7.0
 
   # Additional pip packages
@@ -70,9 +68,6 @@ dependencies:
 
     # API monitoring
     - prometheus-client==0.20.0
-
-    # Data versioning
-    - dvc==3.43.0
 
     # Interpretability
     - shap==0.44.0

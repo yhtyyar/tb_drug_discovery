@@ -83,6 +83,11 @@ class QSARModel:
         self.random_seed = random_seed
         self.n_jobs = n_jobs
         self.is_fitted = False
+        # Provenance metadata, filled by save()/load()
+        self.git_commit: str = "unknown"
+        self.saved_at: str = "unknown"
+        self.training_data_hash: str | None = None
+        self.n_training_samples: int | None = None
 
         # Model parameters
         self.params = {

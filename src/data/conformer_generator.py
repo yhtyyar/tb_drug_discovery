@@ -245,7 +245,7 @@ def compute_e3fp_fingerprint(
             for b in env_fp.GetOnBits():
                 fp_bits.add((b + shell * 7919) % n_bits)
 
-        arr = np.zeros(n_bits, dtype=np.float32)
+        arr: np.ndarray = np.zeros(n_bits, dtype=np.float32)
         for b in fp_bits:
             arr[b] = 1.0
         return arr

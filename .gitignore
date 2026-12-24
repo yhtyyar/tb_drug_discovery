@@ -112,7 +112,7 @@ training.log
 logs/
 *.log
 
-# Trained model artifacts (use DVC or release assets instead)
+# Trained model artifacts (publish as release assets instead)
 models/vae/
 models/diffusion/
 models/*.pt

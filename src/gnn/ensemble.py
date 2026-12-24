@@ -17,6 +17,7 @@ Example:
 import json
 import pickle
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
@@ -89,7 +90,7 @@ class EnsembleModel:
             self.weights = weights
 
         # Meta-learner for stacking
-        self.meta_learner = None
+        self.meta_learner: Any = None
 
         logger.info(f"EnsembleModel initialized: strategy={strategy}, weights={self.weights}")
 
@@ -105,6 +106,14 @@ class EnsembleModel:
         total = sum(weights)
         self.weights = [w / total for w in weights]  # Normalize
         logger.info(f"Weights set: QSAR={self.weights[0]:.2f}, GNN={self.weights[1]:.2f}")
+
+    @staticmethod
+    def _single_source(qsar_preds: np.ndarray | None, gnn_preds: np.ndarray | None) -> np.ndarray:
+        """Return whichever component produced predictions."""
+        preds = qsar_preds if qsar_preds is not None else gnn_preds
+        if preds is None:
+            raise ValueError("Neither QSAR nor GNN model produced predictions")
+        return preds
 
     def _get_qsar_predictions(self, X: np.ndarray) -> np.ndarray:
         """Get predictions from QSAR model.
@@ -193,12 +202,12 @@ class EnsembleModel:
         if self.strategy == "average":
             if qsar_preds is not None and gnn_preds is not None:
                 return (qsar_preds + gnn_preds) / 2
-            return qsar_preds if qsar_preds is not None else gnn_preds
+            return self._single_source(qsar_preds, gnn_preds)
 
         elif self.strategy == "weighted":
             if qsar_preds is not None and gnn_preds is not None:
                 return self.weights[0] * qsar_preds + self.weights[1] * gnn_preds
-            return qsar_preds if qsar_preds is not None else gnn_preds
+            return self._single_source(qsar_preds, gnn_preds)
 
         elif self.strategy == "stacking":
             if self.meta_learner is None:
@@ -214,6 +223,9 @@ class EnsembleModel:
         elif self.strategy == "voting":
             if self.task != "classification":
                 raise ValueError("Voting only supported for classification")
+
+            if qsar_preds is None or gnn_preds is None:
+                raise ValueError("Voting requires both QSAR and GNN predictions")
 
             qsar_votes = (qsar_preds > 0.5).astype(int)
             gnn_votes = (gnn_preds > 0.5).astype(int)
@@ -380,8 +392,8 @@ class EnsembleModel:
         Args:
             path: Directory to save model components.
         """
-        path = Path(path)
-        path.mkdir(parents=True, exist_ok=True)
+        root = Path(path)
+        root.mkdir(parents=True, exist_ok=True)
 
         # Save config
         config = {
@@ -389,24 +401,24 @@ class EnsembleModel:
             "weights": self.weights,
             "task": self.task,
         }
-        with open(path / "config.json", "w") as f:
+        with open(root / "config.json", "w") as f:
             json.dump(config, f, indent=2)
 
         # Save QSAR model
         if self.qsar_model is not None:
-            with open(path / "qsar_model.pkl", "wb") as f:
+            with open(root / "qsar_model.pkl", "wb") as f:
                 pickle.dump(self.qsar_model, f)
 
         # Save GNN model
         if self.gnn_model is not None:
-            torch.save(self.gnn_model.state_dict(), path / "gnn_model.pt")
+            torch.save(self.gnn_model.state_dict(), root / "gnn_model.pt")
 
         # Save meta-learner
         if self.meta_learner is not None:
-            with open(path / "meta_learner.pkl", "wb") as f:
+            with open(root / "meta_learner.pkl", "wb") as f:
                 pickle.dump(self.meta_learner, f)
 
-        logger.info(f"Ensemble saved to: {path}")
+        logger.info(f"Ensemble saved to: {root}")
 
     @classmethod
     def load(
@@ -429,23 +441,24 @@ class EnsembleModel:
         Returns:
             Loaded EnsembleModel.
         """
-        path = Path(path)
+        root = Path(path)
 
         # Load config
-        with open(path / "config.json") as f:
+        with open(root / "config.json") as f:
             config = json.load(f)
 
         # Load QSAR model
         qsar_model = None
-        if (path / "qsar_model.pkl").exists():
-            with open(path / "qsar_model.pkl", "rb") as f:
-                qsar_model = pickle.load(f)
+        if (root / "qsar_model.pkl").exists():
+            with open(root / "qsar_model.pkl", "rb") as f:
+                # file written by save(); load only trusted ensemble dirs
+                qsar_model = pickle.load(f)  # nosec B301
 
         # Load GNN model
         gnn_model = None
-        if (path / "gnn_model.pt").exists() and gnn_model_class is not None:
+        if (root / "gnn_model.pt").exists() and gnn_model_class is not None:
             gnn_model = gnn_model_class(**(gnn_model_kwargs or {}))
-            gnn_model.load_state_dict(torch.load(path / "gnn_model.pt"))
+            gnn_model.load_state_dict(torch.load(root / "gnn_model.pt", weights_only=True))
 
         # Create ensemble
         ensemble = cls(
@@ -459,9 +472,10 @@ class EnsembleModel:
         )
 
         # Load meta-learner
-        if (path / "meta_learner.pkl").exists():
-            with open(path / "meta_learner.pkl", "rb") as f:
-                ensemble.meta_learner = pickle.load(f)
+        if (root / "meta_learner.pkl").exists():
+            with open(root / "meta_learner.pkl", "rb") as f:
+                # file written by save(); load only trusted ensemble dirs
+                ensemble.meta_learner = pickle.load(f)  # nosec B301
 
-        logger.info(f"Ensemble loaded from: {path}")
+        logger.info(f"Ensemble loaded from: {root}")
         return ensemble
