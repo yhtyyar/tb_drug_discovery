@@ -27,7 +27,6 @@ install-dev:
 # Testing
 test:
 	pytest $(TESTS_DIR)/ -v --cov=$(SRC_DIR) --cov-report=term-missing \
-		--ignore=$(TESTS_DIR)/test_alphafold.py \
 		--ignore=$(TESTS_DIR)/test_docking.py
 
 test-all:
@@ -119,7 +118,7 @@ help:
 	@echo "Available targets:"
 	@echo "  install       - Install production dependencies"
 	@echo "  install-dev   - Install development dependencies"
-	@echo "  test          - Run tests (without test_alphafold/test_docking)"
+	@echo "  test          - Run tests (without test_docking)"
 	@echo "  test-all      - Run all tests with coverage report"
 	@echo "  lint          - Run code quality checks"
 	@echo "  format        - Format code with ruff"

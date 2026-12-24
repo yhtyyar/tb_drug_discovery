@@ -31,7 +31,8 @@ status (working / prototype / non-functional) see the table in the [README](../R
 | Optimisation | `src/generation/bayesian_optimizer.py` | From-scratch Gaussian-process Bayesian optimisation (UCB/EI/PI) |
 | Docking | `src/docking/`, `scripts/run_docking.py` | AutoDock Vina wrapper (Vina and Open Babel installed separately) |
 | Active learning | `src/active_learning/` | Uncertainty, query-by-committee and diversity sampling |
-| ADMET, SAR, knowledge graph | `src/admet/`, `src/analysis/`, `src/knowledge_graph/` | Exploratory modules |
+| ADMET | `src/admet/` | Rule-based endpoints (Lipinski/Veber, ESOL solubility, BBB and hERG rules); the fingerprint models need real assay data via `fit_endpoint()` and report `None` until then |
+| SAR, knowledge graph | `src/analysis/`, `src/knowledge_graph/` | Exploratory modules |
 
 ## Limits of the evidence
 

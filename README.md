@@ -26,7 +26,9 @@ This project implements:
 - **Generative Models**: VAE, Conditional VAE and Diffusion models for molecular design
 - **Structure Prediction**: local ColabFold client plus PDB structure and
   protein-ligand interaction analysis (ColabFold is installed separately)
-- **Active Learning, Multi-task QSAR, ADMET, Knowledge Graph**: exploratory
+- **ADMET**: rule-based absorption/distribution/toxicity filters; the
+  fingerprint endpoints need your own assay data (see limitations)
+- **Active Learning, Multi-task QSAR, Knowledge Graph**: exploratory
   modules, see limitations
 
 ## 📊 Results
@@ -119,7 +121,7 @@ end-to-end (see the data note below).
 | Bayesian optimization | ✅ Working | From-scratch GP + UCB/EI/PI, verified |
 | Multi-task QSAR (shared MLP encoder) | ✅ Working | Fixed 2026-07: encoder backprop previously only updated single-layer configs |
 | Conditional VAE / REINVENT-style fine-tuning | ⚠️ Prototype | Latent-space policy-gradient fine-tuning is a simplified NES-style approximation, not full sequence-level RL through the decoder |
-| ADMET predictor | ❌ Mostly noise by default | Only Lipinski/Veber/solubility/BBB rules are real out of the box. hERG/Ames/hepatotoxicity/Caco2/bioavailability/CYP predictions are RandomForests fit on random labels until you call `fit_endpoint()` with real assay data — check `result.unfitted_endpoints` |
+| ADMET predictor | ⚠️ Rules only, ML endpoints need data | Lipinski/Veber, ESOL solubility, BBB and hERG rules are real and always returned. Ames/hepatotoxicity/Caco2/bioavailability/CYP have no trained weights here: they come back as `null`, are listed in `result.unavailable_endpoints` and are excluded from the composite score, until `fit_endpoint()` is called with real assay data |
 | AlphaFold client (local/ColabFold) | ⚠️ Real code, external deps required | Shells out to `colabfold_batch`; needs a manual ColabFold + model-weights install, not bundled. Without the binary `predict_structure()` raises instead of returning anything |
 | Protein-ligand interaction analysis | ✅ Working | Runs on any complex PDB (docking output, PDB entry); contacts, H-bonds, hydrophobic/salt-bridge detection, docking comparison |
 | Knowledge graph (TransE/RotatE) | ⚠️ Real algorithm, toy data | Correct embedding training, but only ~12 hand-typed entities — not backed by ChEMBL/DrugBank ingestion |
