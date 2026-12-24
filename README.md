@@ -123,7 +123,6 @@ end-to-end (see the data note below).
 | AlphaFold client (remote) | ❌ Non-functional | Targets a Google AlphaFold Server API that doesn't exist publicly; will raise after retries by design |
 | AlphaFold client (local/ColabFold) | ⚠️ Real code, external deps required | Needs a manual ColabFold + model-weights install, not bundled |
 | Knowledge graph (TransE/RotatE) | ⚠️ Real algorithm, toy data | Correct embedding training, but only ~12 hand-typed entities — not backed by ChEMBL/DrugBank ingestion |
-| RL fine-tuner (`REINFORCEFinetuner`) | ❌ Non-functional | Samples and scores molecules but never calls `.backward()`/an optimizer — logs statistics only, does not update the generator |
 
 **No dataset is committed to this repo** (`data/raw/`, `data/processed/` are
 empty). Any headline metric you see referenced in old commit messages was
